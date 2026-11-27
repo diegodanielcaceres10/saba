@@ -8,7 +8,7 @@
         {{ 'calendar.round' | transloco: { round: grandPrix().round } }}
       </p>
       <h2 class="mt-1 text-lg font-semibold">
-        <span aria-hidden="true">{{ flag() }}</span>
+        <span class="mr-1.5" aria-hidden="true">{{ flag() }}</span>
         <a
           class="hover:underline focus-visible:outline-2 focus-visible:outline-accent"
           [routerLink]="['/calendar', grandPrix().season, grandPrix().round]"

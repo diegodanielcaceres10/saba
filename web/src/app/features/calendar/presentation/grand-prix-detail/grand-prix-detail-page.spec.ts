@@ -150,6 +150,13 @@ describe('GrandPrixDetailPage', () => {
     expect(link.textContent?.trim()).toBe('Open in OpenStreetMap');
   });
 
+  it('links the name of the circuit to its own page', async () => {
+    const { el } = await open();
+
+    const link = el.querySelector('section a[href="/circuits/test_circuit"]');
+    expect(link?.textContent?.trim()).toBe('Test Circuit');
+  });
+
   it('lists every session with its time in the time zone of the user', async () => {
     const { el } = await open();
 

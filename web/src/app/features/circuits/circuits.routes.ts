@@ -6,6 +6,18 @@ export const CIRCUITS_ROUTES: Routes = [
   {
     path: '',
     providers: [{ provide: CircuitsRepository, useClass: JolpicaCircuitsRepository }],
-    loadComponent: () => import('./presentation/circuits-page').then((m) => m.CircuitsPage),
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./presentation/circuits-page').then((m) => m.CircuitsPage),
+      },
+      {
+        path: ':id',
+        loadComponent: () =>
+          import('./presentation/circuit-detail/circuit-detail-page').then(
+            (m) => m.CircuitDetailPage,
+          ),
+      },
+    ],
   },
 ];

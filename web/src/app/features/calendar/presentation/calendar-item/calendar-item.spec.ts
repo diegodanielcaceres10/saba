@@ -47,6 +47,12 @@ describe('CalendarItem', () => {
     expect(text()).toContain('Testville, Testland');
   });
 
+  it('separates the flag from the name with spacing, as a text space would be dropped', async () => {
+    const { el } = await render(weekend(3, '2024-03-24T04:00:00Z'));
+
+    expect(el.querySelector('h2 [aria-hidden="true"]')?.classList.contains('mr-1.5')).toBe(true);
+  });
+
   it('links the name of the Grand Prix to its detail page', async () => {
     const { el } = await render(weekend(3, '2024-03-24T04:00:00Z'));
 

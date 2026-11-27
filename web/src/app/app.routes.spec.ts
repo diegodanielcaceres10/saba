@@ -9,6 +9,7 @@ import { DriversRepository } from '@features/drivers';
 import { STANDARD_WEEKEND } from './features/calendar/data/testing/calendar.fixtures';
 import { WINNER } from './features/calendar/data/testing/results.fixtures';
 import { EDITION_2023 } from './features/circuits/data/testing/circuit-history.fixtures';
+import { ALBERT_PARK } from './features/circuits/data/testing/circuits.fixtures';
 import { SeasonRepository } from '@features/seasons';
 import { provideAppTranslations } from '@core/i18n/testing/provide-app-translations';
 import { NAV_ITEMS } from '@core/navigation/nav-items';
@@ -128,6 +129,63 @@ describe('app routes', () => {
       const root = await open('/calendar');
 
       expect(root.querySelector('main h1')?.textContent?.trim()).toBe('Calendar');
+    });
+  });
+
+  describe('Circuit detail', () => {
+    async function open(url: string) {
+      const harness = await RouterTestingHarness.create(url);
+      harness.fixture.detectChanges();
+      return harness.routeNativeElement as HTMLElement;
+    }
+
+    it('opens from a direct link, inside the shell', async () => {
+      const root = await open('/circuits/monza');
+
+      expect(root.querySelector('nav')).not.toBeNull();
+      expect(root.querySelector('main [role="status"]')?.textContent?.trim()).toBe(
+        'Loading the circuit…',
+      );
+    });
+
+    it('keeps Circuits highlighted in the menu', async () => {
+      const root = await open('/circuits/monza');
+
+      const current = root.querySelectorAll('nav a[aria-current="page"]');
+      expect(current).toHaveLength(1);
+      expect(current[0].textContent?.trim()).toBe('Circuits');
+    });
+
+    it('does not break on an address that is not a circuit', async () => {
+      const root = await open('/circuits/a%20b');
+
+      expect(root.querySelector('main')?.textContent).toContain('This circuit could not be found.');
+    });
+
+    it('does not take over the catalog itself', async () => {
+      const root = await open('/circuits');
+
+      expect(root.querySelector('main h1')?.textContent?.trim()).toBe('Circuits');
+    });
+
+    it('shows the circuit and its history, with every layer wired to the real repositories', async () => {
+      const meta = { series: 'f1', url: 'u', limit: '100', offset: '0', total: '1' };
+      const answers: Record<string, unknown> = {
+        circuits: { ...meta, CircuitTable: { Circuits: [ALBERT_PARK] } },
+        'circuits/albert_park/results/1': { ...meta, RaceTable: { Races: [EDITION_2023] } },
+      };
+      TestBed.overrideProvider(JolpicaApi, {
+        useValue: { get: (path: string) => of(answers[path]) },
+      });
+
+      const harness = await RouterTestingHarness.create('/circuits/albert_park');
+      await harness.fixture.whenStable();
+
+      const root = harness.routeNativeElement as HTMLElement;
+      expect(root.querySelector('main h1')?.textContent).toContain(
+        'Albert Park Grand Prix Circuit',
+      );
+      expect(root.querySelector('main [data-testid="year"]')?.textContent?.trim()).toBe('2023');
     });
   });
 });

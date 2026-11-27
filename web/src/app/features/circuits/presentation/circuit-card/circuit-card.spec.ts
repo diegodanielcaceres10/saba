@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { provideAppTranslations } from '@core/i18n/testing/provide-app-translations';
 import { openStreetMapEmbedUrl, openStreetMapUrl } from '@shared/maps/open-street-map';
@@ -17,7 +18,7 @@ const MONZA = circuit({
 
 describe('CircuitCard', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideAppTranslations()] });
+    TestBed.configureTestingModule({ providers: [provideAppTranslations(), provideRouter([])] });
   });
 
   async function render(value: Circuit = MONZA) {
@@ -39,11 +40,25 @@ describe('CircuitCard', () => {
     expect(el.querySelector('h2')?.textContent).toContain('Autodromo Nazionale di Monza');
   });
 
+  it('links the name of the circuit to its detail page', async () => {
+    const { el } = await render();
+
+    const link = el.querySelector('h2 a');
+    expect(link?.getAttribute('href')).toBe('/circuits/monza');
+    expect(link?.textContent).toContain('Autodromo Nazionale di Monza');
+  });
+
   it('shows the flag of the country as decoration', async () => {
     const { el } = await render();
 
     const flag = el.querySelector('h2 [aria-hidden="true"]');
     expect(flag?.textContent).toBe('🇮🇹');
+  });
+
+  it('separates the flag from the name with spacing, as a text space would be dropped', async () => {
+    const { el } = await render();
+
+    expect(el.querySelector('h2 [aria-hidden="true"]')?.classList.contains('mr-1.5')).toBe(true);
   });
 
   it('shows the city and the country', async () => {
@@ -94,7 +109,7 @@ describe('CircuitCard', () => {
 
       await open();
 
-      const link = el.querySelector('a')!;
+      const link = el.querySelector('a[target="_blank"]')!;
       expect(link.getAttribute('href')).toBe(openStreetMapUrl(45.6156, 9.28111));
       expect(link.getAttribute('target')).toBe('_blank');
       expect(link.getAttribute('rel')).toBe('noopener noreferrer');

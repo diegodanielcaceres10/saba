@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { ApiError } from '@core/api/jolpica/api-error';
 import { LanguageService } from '@core/i18n/language.service';
@@ -38,6 +39,7 @@ describe('CircuitsPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideAppTranslations(),
+        provideRouter([]),
         { provide: CircuitsRepository, useValue: { getCircuits } },
       ],
     });
@@ -59,7 +61,8 @@ describe('CircuitsPage', () => {
       fixture,
       el,
       cards: () => Array.from(el.querySelectorAll('article')),
-      names: () => Array.from(el.querySelectorAll('article h2')).map((h) => h.textContent?.trim()),
+      names: () =>
+        Array.from(el.querySelectorAll('article h2 a')).map((a) => a.textContent?.trim()),
       text: () => el.textContent?.replace(/\s+/g, ' ') ?? '',
       search: () => el.querySelector('input[type="search"]') as HTMLInputElement,
       country: () => el.querySelector('select') as HTMLSelectElement,
@@ -93,7 +96,7 @@ describe('CircuitsPage', () => {
   it('lists the circuits in alphabetical order', async () => {
     const { names } = await render();
 
-    expect(names().map((name) => name?.replace(/^\S+\s/, ''))).toEqual([
+    expect(names()).toEqual([
       'Autodromo Enzo e Dino Ferrari',
       'Autodromo Nazionale di Monza',
       'Silverstone Circuit',

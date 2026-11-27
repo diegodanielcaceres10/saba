@@ -44,7 +44,13 @@
           <h2 class="text-sm font-semibold tracking-wide text-secondary uppercase">
             {{ 'calendar.detail.circuit' | transloco }}
           </h2>
-          <p class="mt-2 font-medium">{{ grandPrix.circuit.name }}</p>
+          <p class="mt-2 font-medium">
+            <a
+              class="hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+              [routerLink]="['/circuits', grandPrix.circuit.id]"
+              >{{ grandPrix.circuit.name }}</a
+            >
+          </p>
           <p class="text-sm text-secondary">{{ place() }}</p>
           @if (mapUrl(); as url) {
             <a

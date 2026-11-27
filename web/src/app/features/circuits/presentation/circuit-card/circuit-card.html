@@ -1,6 +1,11 @@
 <article class="rounded-lg border border-secondary/20 bg-surface p-4">
   <h2 class="text-lg font-semibold">
-    <span aria-hidden="true">{{ flag() }}</span> {{ circuit().name }}
+    <span class="mr-1.5" aria-hidden="true">{{ flag() }}</span>
+    <a
+      class="hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+      [routerLink]="['/circuits', circuit().id]"
+      >{{ circuit().name }}</a
+    >
   </h2>
   <p class="text-sm text-secondary">{{ place() }}</p>
 
@@ -14,12 +19,13 @@
   </button>
 
   @if (mapOpen()) {
-    <iframe
-      class="mt-3 h-64 w-full rounded-md border-0"
-      [src]="embedUrl()"
-      [title]="'circuits.card.mapTitle' | transloco: { name: circuit().name }"
-      loading="lazy"
-    ></iframe>
+    <div class="mt-3">
+      <app-open-street-map-embed
+        [latitude]="circuit().latitude"
+        [longitude]="circuit().longitude"
+        [title]="'circuits.card.mapTitle' | transloco: { name: circuit().name }"
+      />
+    </div>
     <a
       class="mt-2 inline-block text-sm text-secondary underline hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
       target="_blank"

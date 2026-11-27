@@ -1,12 +1,9 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ApiErrorKind } from '@core/api/jolpica/api-error';
 import { errorKindOf, loadStateOf } from '@core/api/load-state';
 import { CircuitHistoryRepository } from '@features/circuits';
 import { GrandPrixDetailViewModel } from './grand-prix-detail.view-model';
-
-/** How many editions are listed before the user asks for the rest. */
-const INITIAL_COUNT = 10;
 
 /**
  * Earlier editions of the Grand Prix on show, held at the same circuit. Provide it with the
@@ -42,27 +39,6 @@ export class GrandPrixHistoryViewModel {
       .filter(({ season }) => season < grandPrix.season)
       .reverse();
   });
-
-  /** The circuit for which the user asked to see every edition. Another circuit starts collapsed. */
-  private readonly expandedFor = signal<string | undefined>(undefined);
-
-  readonly expanded = computed(
-    () => this.circuitId() !== undefined && this.expandedFor() === this.circuitId(),
-  );
-
-  readonly visible = computed(() =>
-    this.expanded() ? this.editions() : this.editions().slice(0, INITIAL_COUNT),
-  );
-
-  /** Editions that are not listed until the user asks for them. */
-  readonly hiddenCount = computed(() => this.editions().length - this.visible().length);
-
-  /** Whether there is anything to show or hide. */
-  readonly canToggle = computed(() => this.editions().length > INITIAL_COUNT);
-
-  toggleExpanded(): void {
-    this.expandedFor.set(this.expanded() ? undefined : this.circuitId());
-  }
 
   retry(): void {
     this.historyResource.reload();

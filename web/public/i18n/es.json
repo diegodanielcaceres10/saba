@@ -103,15 +103,7 @@
       "title": "Ediciones anteriores",
       "loading": "Cargando las ediciones anteriores…",
       "empty": "No hay ediciones anteriores en este circuito.",
-      "table": {
-        "caption": "Ediciones anteriores de este Gran Premio en el circuito",
-        "year": "Año",
-        "grandPrix": "Gran Premio",
-        "winner": "Ganador",
-        "team": "Equipo"
-      },
-      "showMore": "Mostrar {{count}} ediciones más",
-      "showFewer": "Mostrar menos"
+      "caption": "Ediciones anteriores de este Gran Premio en el circuito"
     }
   },
   "common": {
@@ -182,6 +174,31 @@
       "hideMap": "Ocultar mapa",
       "mapTitle": "Mapa de {{name}}",
       "openMap": "Abrir en OpenStreetMap"
+    },
+    "editions": {
+      "year": "Año",
+      "grandPrix": "Gran Premio",
+      "winner": "Ganador",
+      "team": "Equipo",
+      "showMore": "Mostrar {{count}} ediciones más",
+      "showFewer": "Mostrar menos"
+    },
+    "detail": {
+      "back": "Volver a circuitos",
+      "loading": "Cargando el circuito…",
+      "notFound": "No se encontró este circuito.",
+      "location": {
+        "title": "Ubicación",
+        "coordinates": "Coordenadas",
+        "mapTitle": "Mapa de {{name}}",
+        "openMap": "Abrir en OpenStreetMap"
+      },
+      "history": {
+        "title": "Historial de Grandes Premios",
+        "caption": "Grandes Premios disputados en este circuito",
+        "loading": "Cargando el historial…",
+        "empty": "Todavía no se disputó ningún Gran Premio con resultado en este circuito."
+      }
     }
   }
 }

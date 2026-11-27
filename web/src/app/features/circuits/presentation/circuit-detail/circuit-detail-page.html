@@ -1,0 +1,91 @@
+<a
+  routerLink="/circuits"
+  class="text-sm text-secondary hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+>
+  <span aria-hidden="true">←</span> {{ 'circuits.detail.back' | transloco }}
+</a>
+
+<div class="mt-4">
+  @switch (viewModel.state()) {
+    @case ('loading') {
+      <p role="status" class="text-secondary">{{ 'circuits.detail.loading' | transloco }}</p>
+    }
+    @case ('error') {
+      <app-error-notice [kind]="viewModel.errorKind()" (retry)="viewModel.retry()" />
+    }
+    @case ('not-found') {
+      <p class="text-secondary">{{ 'circuits.detail.notFound' | transloco }}</p>
+    }
+    @case ('ready') {
+      @if (viewModel.circuit(); as circuit) {
+        <header>
+          <h1 class="text-2xl font-bold">
+            <span class="mr-1.5" aria-hidden="true">{{ flag() }}</span
+            >{{ circuit.name }}
+          </h1>
+          <p class="mt-1 text-secondary">{{ place() }}</p>
+        </header>
+
+        <section class="mt-6 rounded-lg border border-secondary/20 bg-surface p-4">
+          <h2 class="text-sm font-semibold tracking-wide text-secondary uppercase">
+            {{ 'circuits.detail.location.title' | transloco }}
+          </h2>
+          <p class="mt-2 text-sm">
+            <span class="text-secondary">{{
+              'circuits.detail.location.coordinates' | transloco
+            }}</span>
+            <span class="ml-2 tabular-nums">{{ coordinates() }}</span>
+          </p>
+          <div class="mt-3">
+            <app-open-street-map-embed
+              [latitude]="circuit.latitude"
+              [longitude]="circuit.longitude"
+              [title]="'circuits.detail.location.mapTitle' | transloco: { name: circuit.name }"
+            />
+          </div>
+          @if (mapUrl(); as url) {
+            <a
+              class="mt-2 inline-block text-sm text-secondary underline hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+              target="_blank"
+              rel="noopener noreferrer"
+              [href]="url"
+            >
+              {{ 'circuits.detail.location.openMap' | transloco }}
+            </a>
+          }
+        </section>
+
+        <section class="mt-6">
+          <h2 class="text-sm font-semibold tracking-wide text-secondary uppercase">
+            {{ 'circuits.detail.history.title' | transloco }}
+          </h2>
+          <div class="mt-3">
+            @switch (viewModel.historyState()) {
+              @case ('loading') {
+                <p role="status" class="text-secondary">
+                  {{ 'circuits.detail.history.loading' | transloco }}
+                </p>
+              }
+              @case ('error') {
+                <app-error-notice
+                  [kind]="viewModel.historyErrorKind()"
+                  (retry)="viewModel.retryHistory()"
+                />
+              }
+              @case ('ready') {
+                @if (viewModel.editions().length === 0) {
+                  <p class="text-secondary">{{ 'circuits.detail.history.empty' | transloco }}</p>
+                } @else {
+                  <app-editions-table
+                    [editions]="viewModel.editions()"
+                    [caption]="'circuits.detail.history.caption' | transloco"
+                  />
+                }
+              }
+            }
+          </div>
+        </section>
+      }
+    }
+  }
+</div>
