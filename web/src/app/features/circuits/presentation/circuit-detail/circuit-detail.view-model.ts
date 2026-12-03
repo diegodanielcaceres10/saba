@@ -2,10 +2,10 @@ import { Injectable, computed, inject } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { ApiErrorKind } from '@core/api/jolpica/api-error';
+import { parseEntityId } from '@core/api/entity-id';
 import { LoadState, errorKindOf, loadStateOf } from '@core/api/load-state';
 import { CircuitHistoryRepository } from '../../domain/circuit-history.repository';
 import { CircuitsRepository } from '../../domain/circuits.repository';
-import { parseCircuitId } from './circuit-id';
 
 export type CircuitDetailState = LoadState | 'not-found';
 
@@ -20,7 +20,7 @@ export class CircuitDetailViewModel {
     initialValue: this.route.snapshot.paramMap,
   });
 
-  private readonly id = computed(() => parseCircuitId(this.params().get('id')));
+  private readonly id = computed(() => parseEntityId(this.params().get('id')));
 
   /**
    * The circuit is found in the catalog, which is the same whichever circuit is on show. So it

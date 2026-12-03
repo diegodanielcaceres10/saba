@@ -1,0 +1,115 @@
+import { Injectable, computed, inject } from '@angular/core';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+import { ApiErrorKind } from '@core/api/jolpica/api-error';
+import { parseEntityId } from '@core/api/entity-id';
+import { LoadState, errorKindOf, loadStateOf } from '@core/api/load-state';
+import {
+  CareerStats,
+  careerStatsOf,
+  latestTeamOf,
+  titlesOf,
+  totalPointsOf,
+} from '../../domain/driver-profile';
+import { DriverProfileRepository } from '../../domain/driver-profile.repository';
+
+export type DriverProfileState = LoadState | 'not-found';
+
+/** State of the Driver Profile page. Provide it with the page that shows it. */
+@Injectable()
+export class DriverProfileViewModel {
+  private readonly repository = inject(DriverProfileRepository);
+  private readonly route = inject(ActivatedRoute);
+
+  private readonly params = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
+
+  private readonly id = computed(() => parseEntityId(this.params().get('id')));
+
+  private readonly infoResource = rxResource({
+    params: () => this.id() ?? undefined,
+    stream: ({ params: id }) => this.repository.getInfo(id),
+  });
+
+  readonly info = computed(() => (this.infoResource.hasValue() ? this.infoResource.value() : null));
+
+  readonly state = computed<DriverProfileState>(() => {
+    if (!this.id()) {
+      return 'not-found';
+    }
+    const state = loadStateOf(this.infoResource.status());
+    return state === 'ready' && !this.info() ? 'not-found' : state;
+  });
+
+  readonly errorKind = computed<ApiErrorKind | null>(() => errorKindOf(this.infoResource.error()));
+
+  /** What follows is asked for only once the driver is known to exist. */
+  private readonly knownId = computed(() => this.info()?.id);
+
+  private readonly seasonsResource = rxResource({
+    params: () => this.knownId(),
+    stream: ({ params: id }) => this.repository.getSeasons(id),
+  });
+
+  private readonly careerResource = rxResource({
+    params: () => this.knownId(),
+    stream: ({ params: id }) => this.repository.getCareer(id),
+  });
+
+  /** How the driver finished every season, the most recent first. */
+  readonly seasons = computed(() =>
+    this.seasonsResource.hasValue() ? [...this.seasonsResource.value()].reverse() : [],
+  );
+
+  readonly seasonsState = computed(() => loadStateOf(this.seasonsResource.status()));
+
+  readonly seasonsErrorKind = computed<ApiErrorKind | null>(() =>
+    errorKindOf(this.seasonsResource.error()),
+  );
+
+  private readonly loadedSeasons = computed(() =>
+    this.seasonsResource.hasValue() ? this.seasonsResource.value() : null,
+  );
+
+  /** Championships won. `null` until the seasons are known. */
+  readonly titles = computed(() => {
+    const seasons = this.loadedSeasons();
+    return seasons ? titlesOf(seasons) : null;
+  });
+
+  /** Points of the whole career. `null` until the seasons are known. */
+  readonly totalPoints = computed(() => {
+    const seasons = this.loadedSeasons();
+    return seasons ? totalPointsOf(seasons) : null;
+  });
+
+  /** The team of the most recent season. `null` until the seasons are known. */
+  readonly currentTeam = computed(() => {
+    const seasons = this.loadedSeasons();
+    return seasons ? latestTeamOf(seasons) : null;
+  });
+
+  readonly careerState = computed(() => loadStateOf(this.careerResource.status()));
+
+  readonly careerErrorKind = computed<ApiErrorKind | null>(() =>
+    errorKindOf(this.careerResource.error()),
+  );
+
+  /** Totals of the career, counted on every race. `null` until the career is known. */
+  readonly stats = computed<CareerStats | null>(() =>
+    this.careerResource.hasValue() ? careerStatsOf(this.careerResource.value()) : null,
+  );
+
+  retry(): void {
+    this.infoResource.reload();
+  }
+
+  retrySeasons(): void {
+    this.seasonsResource.reload();
+  }
+
+  retryCareer(): void {
+    this.careerResource.reload();
+  }
+}

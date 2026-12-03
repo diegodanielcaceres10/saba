@@ -1,0 +1,308 @@
+import { ApplicationRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { ApiError } from '@core/api/jolpica/api-error';
+import { CareerResult, DriverInfo, SeasonStanding } from '../../domain/driver-profile';
+import { DriverProfileRepository } from '../../domain/driver-profile.repository';
+import { careerResult, seasonStanding, team } from '../../domain/testing/profile-builders';
+import { DriverProfileViewModel } from './driver-profile.view-model';
+
+const info = (id: string, name = 'Lewis Hamilton'): DriverInfo => ({
+  id,
+  givenName: 'Lewis',
+  familyName: 'Hamilton',
+  name,
+  number: 44,
+  code: 'HAM',
+  nationality: 'British',
+  dateOfBirth: '1985-01-07',
+});
+
+/** Seasons as the data layer gives them: oldest first. */
+const SEASONS: readonly SeasonStanding[] = [
+  seasonStanding({
+    season: 2007,
+    position: 2,
+    points: 109,
+    wins: 4,
+    teams: [team('mclaren', 'McLaren')],
+  }),
+  seasonStanding({
+    season: 2008,
+    position: 1,
+    points: 98,
+    wins: 5,
+    teams: [team('mclaren', 'McLaren')],
+  }),
+  seasonStanding({
+    season: 2020,
+    position: 1,
+    points: 347,
+    wins: 11,
+    teams: [team('mercedes', 'Mercedes')],
+  }),
+];
+
+const CAREER: readonly CareerResult[] = [
+  careerResult({ positionText: '1', position: 1, grid: 1 }),
+  careerResult({ positionText: '2', position: 2, grid: 3 }),
+  careerResult({ positionText: 'R', position: 15, grid: 1 }),
+  careerResult({ positionText: '9', position: 9, grid: 12 }),
+];
+
+describe('DriverProfileViewModel', () => {
+  const getInfo = vi.fn();
+  const getSeasons = vi.fn();
+  const getCareer = vi.fn();
+  let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+
+  const idParam = (id: string | null) => convertToParamMap(id === null ? {} : { id });
+  const settle = () => TestBed.inject(ApplicationRef).whenStable();
+
+  function setup(id: string | null = 'hamilton') {
+    params = new BehaviorSubject(idParam(id));
+    TestBed.configureTestingModule({
+      providers: [
+        DriverProfileViewModel,
+        { provide: DriverProfileRepository, useValue: { getInfo, getSeasons, getCareer } },
+        {
+          provide: ActivatedRoute,
+          useValue: { paramMap: params.asObservable(), snapshot: { paramMap: params.value } },
+        },
+      ],
+    });
+  }
+
+  async function create(id?: string | null) {
+    setup(id);
+    const viewModel = TestBed.inject(DriverProfileViewModel);
+    await settle();
+    return viewModel;
+  }
+
+  /** Advances the cycles by hand: a request that stays pending keeps the app from being stable. */
+  async function createWhilePending(id?: string | null) {
+    setup(id);
+    const viewModel = TestBed.inject(DriverProfileViewModel);
+    for (let cycle = 0; cycle < 4; cycle++) {
+      TestBed.tick();
+      await Promise.resolve();
+    }
+    return viewModel;
+  }
+
+  beforeEach(() => {
+    getInfo.mockReset().mockImplementation((id: string) => of(info(id)));
+    getSeasons.mockReset().mockImplementation(() => of(SEASONS));
+    getCareer.mockReset().mockImplementation(() => of(CAREER));
+  });
+
+  describe('the driver', () => {
+    it('is loading while the data is being fetched', async () => {
+      getInfo.mockReturnValue(new Subject());
+
+      const viewModel = await createWhilePending();
+
+      expect(viewModel.state()).toBe('loading');
+      expect(viewModel.info()).toBeNull();
+    });
+
+    it('is found by the identifier of the address', async () => {
+      const viewModel = await create('hamilton');
+
+      expect(getInfo).toHaveBeenCalledExactlyOnceWith('hamilton');
+      expect(viewModel.state()).toBe('ready');
+      expect(viewModel.info()?.name).toBe('Lewis Hamilton');
+    });
+
+    it('is not found when the data service does not know the driver', async () => {
+      getInfo.mockReturnValue(of(null));
+
+      const viewModel = await create('nobody');
+
+      expect(viewModel.state()).toBe('not-found');
+      expect(viewModel.info()).toBeNull();
+    });
+
+    it('is not found, without asking for anything, when the address is not valid', async () => {
+      for (const id of ['a b', 'a/b', null]) {
+        TestBed.resetTestingModule();
+        getInfo.mockClear();
+
+        const viewModel = await create(id);
+
+        expect(viewModel.state(), String(id)).toBe('not-found');
+        expect(getInfo).not.toHaveBeenCalled();
+      }
+    });
+
+    it('reports the kind of error when it cannot be loaded, and recovers on retry', async () => {
+      getInfo.mockReturnValueOnce(throwError(() => new ApiError('rate-limited', 429)));
+      const viewModel = await create();
+      expect(viewModel.state()).toBe('error');
+      expect(viewModel.errorKind()).toBe('rate-limited');
+
+      viewModel.retry();
+      await settle();
+
+      expect(viewModel.state()).toBe('ready');
+      expect(viewModel.errorKind()).toBeNull();
+    });
+  });
+
+  describe('what else is asked for', () => {
+    it('is the seasons and the career, with the identifier of the driver that was found', async () => {
+      await create('hamilton');
+
+      expect(getSeasons).toHaveBeenCalledExactlyOnceWith('hamilton');
+      expect(getCareer).toHaveBeenCalledExactlyOnceWith('hamilton');
+    });
+
+    it('is nothing when the driver does not exist', async () => {
+      getInfo.mockReturnValue(of(null));
+
+      await create('nobody');
+
+      expect(getSeasons).not.toHaveBeenCalled();
+      expect(getCareer).not.toHaveBeenCalled();
+    });
+
+    it('is nothing when the driver cannot be loaded', async () => {
+      getInfo.mockReturnValue(throwError(() => new ApiError('network')));
+
+      await create();
+
+      expect(getSeasons).not.toHaveBeenCalled();
+      expect(getCareer).not.toHaveBeenCalled();
+    });
+
+    it('is asked for again when the page moves to another driver', async () => {
+      await create('hamilton');
+
+      params.next(idParam('alonso'));
+      await settle();
+
+      expect(getInfo).toHaveBeenLastCalledWith('alonso');
+      expect(getSeasons).toHaveBeenLastCalledWith('alonso');
+      expect(getCareer).toHaveBeenLastCalledWith('alonso');
+    });
+  });
+
+  describe('the seasons', () => {
+    it('are listed with the most recent first', async () => {
+      const viewModel = await create();
+
+      expect(viewModel.seasons().map((s) => s.season)).toEqual([2020, 2008, 2007]);
+      expect(viewModel.seasonsState()).toBe('ready');
+    });
+
+    it('give the championships won and the points of the whole career', async () => {
+      const viewModel = await create();
+
+      expect(viewModel.titles()).toBe(2);
+      expect(viewModel.totalPoints()).toBe(554);
+    });
+
+    it('give the team of the most recent season', async () => {
+      const viewModel = await create();
+
+      expect(viewModel.currentTeam()).toEqual(team('mercedes', 'Mercedes'));
+    });
+
+    it('are loading while they are being fetched', async () => {
+      getSeasons.mockReturnValue(new Subject());
+
+      const viewModel = await createWhilePending();
+
+      expect(viewModel.state()).toBe('ready');
+      expect(viewModel.seasonsState()).toBe('loading');
+      expect(viewModel.titles()).toBeNull();
+      expect(viewModel.totalPoints()).toBeNull();
+      expect(viewModel.currentTeam()).toBeNull();
+    });
+
+    it('can fail without hiding the driver, and recover on retry', async () => {
+      getSeasons.mockReturnValueOnce(throwError(() => new ApiError('network')));
+      const viewModel = await create();
+
+      expect(viewModel.state()).toBe('ready');
+      expect(viewModel.seasonsState()).toBe('error');
+      expect(viewModel.seasonsErrorKind()).toBe('network');
+      expect(viewModel.seasons()).toEqual([]);
+
+      viewModel.retrySeasons();
+      await settle();
+
+      expect(viewModel.seasonsState()).toBe('ready');
+      expect(viewModel.seasonsErrorKind()).toBeNull();
+      expect(viewModel.seasons()).toHaveLength(3);
+    });
+
+    it('are ready and empty for a driver without seasons', async () => {
+      getSeasons.mockReturnValue(of([]));
+
+      const viewModel = await create();
+
+      expect(viewModel.seasonsState()).toBe('ready');
+      expect(viewModel.seasons()).toEqual([]);
+      expect(viewModel.titles()).toBe(0);
+      expect(viewModel.totalPoints()).toBe(0);
+      expect(viewModel.currentTeam()).toBeNull();
+    });
+  });
+
+  describe('the career', () => {
+    it('gives the totals counted on every race', async () => {
+      const viewModel = await create();
+
+      expect(viewModel.stats()).toEqual({
+        starts: 4,
+        wins: 1,
+        podiums: 2,
+        poles: 2,
+        retirements: 1,
+      });
+      expect(viewModel.careerState()).toBe('ready');
+    });
+
+    it('has no totals while it is being fetched', async () => {
+      getCareer.mockReturnValue(new Subject());
+
+      const viewModel = await createWhilePending();
+
+      expect(viewModel.careerState()).toBe('loading');
+      expect(viewModel.stats()).toBeNull();
+    });
+
+    it('can fail without hiding the driver, and recover on retry', async () => {
+      getCareer.mockReturnValueOnce(throwError(() => new ApiError('rate-limited', 429)));
+      const viewModel = await create();
+
+      expect(viewModel.state()).toBe('ready');
+      expect(viewModel.careerState()).toBe('error');
+      expect(viewModel.careerErrorKind()).toBe('rate-limited');
+      expect(viewModel.stats()).toBeNull();
+
+      viewModel.retryCareer();
+      await settle();
+
+      expect(viewModel.careerState()).toBe('ready');
+      expect(viewModel.stats()?.starts).toBe(4);
+    });
+
+    it('gives all zeros for a driver without races', async () => {
+      getCareer.mockReturnValue(of([]));
+
+      const viewModel = await create();
+
+      expect(viewModel.stats()).toEqual({
+        starts: 0,
+        wins: 0,
+        podiums: 0,
+        poles: 0,
+        retirements: 0,
+      });
+    });
+  });
+});
