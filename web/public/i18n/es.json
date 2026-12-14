@@ -139,7 +139,41 @@
     },
     "loading": "Cargando la clasificación…",
     "empty": "Todavía no hay clasificación para esta temporada.",
-    "noMatches": "Ningún piloto coincide con la búsqueda."
+    "noMatches": "Ningún piloto coincide con la búsqueda.",
+    "profile": {
+      "back": "Volver a pilotos",
+      "loading": "Cargando el piloto…",
+      "notFound": "No se encontró este piloto.",
+      "bornOn": "Nació el {{date}}",
+      "age": "{{age}} años",
+      "number": "Número",
+      "code": "Código",
+      "nationality": "Nacionalidad",
+      "team": "Equipo",
+      "stats": {
+        "title": "Trayectoria",
+        "races": "Carreras",
+        "wins": "Victorias",
+        "podiums": "Podios",
+        "poles": "Pole positions",
+        "retirements": "Abandonos",
+        "titles": "Campeonatos",
+        "points": "Puntos"
+      },
+      "seasons": {
+        "title": "Resultados por temporada",
+        "loading": "Cargando las temporadas…",
+        "empty": "Este piloto no tiene resultados de campeonato.",
+        "table": {
+          "caption": "Resultados por temporada",
+          "season": "Temporada",
+          "team": "Equipo",
+          "position": "Pos.",
+          "points": "Puntos",
+          "wins": "Victorias"
+        }
+      }
+    }
   },
   "teams": {
     "searchLabel": "Buscar equipos",

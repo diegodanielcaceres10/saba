@@ -1,4 +1,4 @@
-import { careerStatsOf, latestTeamOf, titlesOf, totalPointsOf } from './driver-profile';
+import { ageOf, careerStatsOf, latestTeamOf, titlesOf, totalPointsOf } from './driver-profile';
 import { careerResult, seasonStanding, team } from './testing/profile-builders';
 
 const finish = (positionText: string, overrides = {}) =>
@@ -135,5 +135,41 @@ describe('latestTeamOf', () => {
   it('is null without seasons or without teams', () => {
     expect(latestTeamOf([])).toBeNull();
     expect(latestTeamOf([seasonStanding({ teams: [] })])).toBeNull();
+  });
+});
+
+describe('ageOf', () => {
+  const on = (day: string) => new Date(`${day}T12:00:00Z`);
+
+  it('is the number of full years since the birth', () => {
+    expect(ageOf('1985-01-07', on('2025-06-01'))).toBe(40);
+  });
+
+  it('counts the birthday on the day itself', () => {
+    expect(ageOf('1985-01-07', on('2025-01-07'))).toBe(40);
+  });
+
+  it('does not count it the day before', () => {
+    expect(ageOf('1985-01-07', on('2025-01-06'))).toBe(39);
+  });
+
+  it('turns the year on 1 March for those born on 29 February in a year that is not leap', () => {
+    expect(ageOf('2000-02-29', on('2025-02-28'))).toBe(24);
+    expect(ageOf('2000-02-29', on('2025-03-01'))).toBe(25);
+  });
+
+  it('uses the date in UTC, whatever the hour', () => {
+    expect(ageOf('1985-01-07', new Date('2025-01-07T00:30:00Z'))).toBe(40);
+    expect(ageOf('1985-01-07', new Date('2025-01-06T23:30:00Z'))).toBe(39);
+  });
+
+  it('is unknown when the date of birth is missing or is not a calendar date', () => {
+    expect(ageOf(null, on('2025-06-01'))).toBeNull();
+    expect(ageOf('soon', on('2025-06-01'))).toBeNull();
+    expect(ageOf('1985-1-7', on('2025-06-01'))).toBeNull();
+  });
+
+  it('is unknown for a birth that is still to come', () => {
+    expect(ageOf('2030-01-01', on('2025-06-01'))).toBeNull();
   });
 });

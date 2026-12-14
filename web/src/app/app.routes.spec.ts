@@ -10,6 +10,11 @@ import { STANDARD_WEEKEND } from './features/calendar/data/testing/calendar.fixt
 import { WINNER } from './features/calendar/data/testing/results.fixtures';
 import { EDITION_2023 } from './features/circuits/data/testing/circuit-history.fixtures';
 import { ALBERT_PARK } from './features/circuits/data/testing/circuits.fixtures';
+import {
+  HAMILTON,
+  RACE_WIN as CAREER_RACE,
+  SEASON_2020,
+} from './features/drivers/data/testing/driver-profile.fixtures';
 import { SeasonRepository } from '@features/seasons';
 import { provideAppTranslations } from '@core/i18n/testing/provide-app-translations';
 import { NAV_ITEMS } from '@core/navigation/nav-items';
@@ -186,6 +191,70 @@ describe('app routes', () => {
         'Albert Park Grand Prix Circuit',
       );
       expect(root.querySelector('main [data-testid="year"]')?.textContent?.trim()).toBe('2023');
+    });
+  });
+
+  describe('Driver profile', () => {
+    async function open(url: string) {
+      const harness = await RouterTestingHarness.create(url);
+      harness.fixture.detectChanges();
+      return harness.routeNativeElement as HTMLElement;
+    }
+
+    it('opens from a direct link, inside the shell', async () => {
+      const root = await open('/drivers/hamilton');
+
+      expect(root.querySelector('nav')).not.toBeNull();
+      expect(root.querySelector('main [role="status"]')?.textContent?.trim()).toBe(
+        'Loading the driver…',
+      );
+    });
+
+    it('keeps Drivers highlighted in the menu', async () => {
+      const root = await open('/drivers/hamilton');
+
+      const current = root.querySelectorAll('nav a[aria-current="page"]');
+      expect(current).toHaveLength(1);
+      expect(current[0].textContent?.trim()).toBe('Drivers');
+    });
+
+    it('does not break on an address that is not a driver', async () => {
+      const root = await open('/drivers/a%20b');
+
+      expect(root.querySelector('main')?.textContent).toContain('This driver could not be found.');
+    });
+
+    it('does not take over the list of drivers itself', async () => {
+      const root = await open('/drivers');
+
+      expect(root.querySelector('main h1')?.textContent?.trim()).toBe('Drivers');
+    });
+
+    it('shows the driver, his totals and his seasons, with every layer wired to the real repositories', async () => {
+      const meta = { series: 'f1', url: 'u', limit: '100', offset: '0', total: '1' };
+      const answers: Record<string, unknown> = {
+        'drivers/hamilton': { ...meta, DriverTable: { Drivers: [HAMILTON] } },
+        'drivers/hamilton/driverstandings': {
+          ...meta,
+          StandingsTable: { StandingsLists: [SEASON_2020] },
+        },
+        'drivers/hamilton/results': { ...meta, RaceTable: { Races: [CAREER_RACE] } },
+      };
+      TestBed.overrideProvider(JolpicaApi, {
+        useValue: { get: (path: string) => of(answers[path]) },
+      });
+
+      const harness = await RouterTestingHarness.create('/drivers/hamilton');
+      await harness.fixture.whenStable();
+
+      const root = harness.routeNativeElement as HTMLElement;
+      expect(root.querySelector('main h1')?.textContent?.trim()).toBe('Lewis Hamilton');
+      expect(
+        root
+          .querySelector('main [data-testid="stat-wins"] [data-testid="value"]')
+          ?.textContent?.trim(),
+      ).toBe('1');
+      expect(root.querySelector('main [data-testid="season"]')?.textContent?.trim()).toBe('2020');
     });
   });
 });

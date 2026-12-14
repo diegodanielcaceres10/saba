@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { ApiError } from '@core/api/jolpica/api-error';
 import { LanguageService } from '@core/i18n/language.service';
@@ -67,6 +68,7 @@ describe('DriversPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideAppTranslations(),
+        provideRouter([]),
         { provide: SeasonRepository, useValue: { getSeasons } },
         { provide: DriversRepository, useValue: { getStandings } },
       ],

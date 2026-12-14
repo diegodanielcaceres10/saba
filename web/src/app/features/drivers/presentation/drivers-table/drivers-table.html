@@ -36,7 +36,12 @@
                 >{{ row.badge }}</span
               >
               <span>
-                <span class="font-medium" data-testid="name">{{ row.name }}</span>
+                <a
+                  class="font-medium hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+                  data-testid="name"
+                  [routerLink]="['/drivers', row.id]"
+                  >{{ row.name }}</a
+                >
                 @if (row.code; as code) {
                   <span class="ml-2 text-xs text-secondary" data-testid="code">{{ code }}</span>
                 }

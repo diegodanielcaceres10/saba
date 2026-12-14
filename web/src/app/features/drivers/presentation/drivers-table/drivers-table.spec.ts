@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideAppTranslations } from '@core/i18n/testing/provide-app-translations';
 import { DriverStanding } from '../../domain/driver-standing';
 import { standing, team } from '../../domain/testing/standing-builder';
@@ -43,7 +44,7 @@ const RICCIARDO = standing({
 
 describe('DriversTable', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideAppTranslations()] });
+    TestBed.configureTestingModule({ providers: [provideAppTranslations(), provideRouter([])] });
   });
 
   async function render(entries: readonly DriverStanding[], locale = 'en') {
@@ -89,6 +90,14 @@ describe('DriversTable', () => {
     const { cell } = await render([unranked]);
 
     expect(cell(0, 'position')).toBe('—');
+  });
+
+  it('links the name of the driver to his profile', async () => {
+    const { rows } = await render([VERSTAPPEN]);
+
+    const link = rows()[0].querySelector('[data-testid="name"]');
+    expect(link?.getAttribute('href')).toBe('/drivers/max_verstappen');
+    expect(link?.textContent?.trim()).toBe('Max Verstappen');
   });
 
   it('shows the name and code of the driver', async () => {
@@ -140,7 +149,7 @@ describe('DriversTable', () => {
     expect(english.cell(0, 'points')).toBe('4.5');
 
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [provideAppTranslations()] });
+    TestBed.configureTestingModule({ providers: [provideAppTranslations(), provideRouter([])] });
     const spanish = await render([FARINA], 'es');
     expect(spanish.cell(0, 'points')).toBe('4,5');
   });

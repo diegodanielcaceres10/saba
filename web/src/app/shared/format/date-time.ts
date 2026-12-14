@@ -17,3 +17,13 @@ export function formatTime(instant: Date, locale: string, timeZone: string): str
     timeZone,
   }).format(instant);
 }
+
+/**
+ * A calendar date such as a birthday, as `YYYY-MM-DD`, written in full in the requested language.
+ * It has no time, so it is read and written in UTC and never moves to another day.
+ */
+export function formatFullDate(date: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+}

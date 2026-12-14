@@ -1,11 +1,12 @@
 import { Component, computed, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { formatNumber } from '@shared/format/number';
 import { DriverStanding, badgeOf, currentTeamOf, fullNameOf } from '../../domain/driver-standing';
 
 @Component({
   selector: 'app-drivers-table',
-  imports: [TranslocoPipe],
+  imports: [RouterLink, TranslocoPipe],
   templateUrl: './drivers-table.html',
 })
 export class DriversTable {

@@ -88,3 +88,25 @@ export function latestTeamOf(seasons: readonly SeasonStanding[]): Team | null {
   );
   return latest?.teams.at(-1) ?? null;
 }
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Full years since the birth, counted on the date in UTC. It is `null` when the date of birth is
+ * missing, is not a calendar date or has not happened yet. Someone born on 29 February turns
+ * the year on 1 March in a year that is not a leap year.
+ */
+export function ageOf(dateOfBirth: string | null, today: Date): number | null {
+  const match = dateOfBirth ? ISO_DATE.exec(dateOfBirth) : null;
+  if (!match) {
+    return null;
+  }
+
+  const [year, month, day] = match.slice(1).map(Number);
+  const hadBirthday =
+    today.getUTCMonth() + 1 > month ||
+    (today.getUTCMonth() + 1 === month && today.getUTCDate() >= day);
+  const age = today.getUTCFullYear() - year - (hadBirthday ? 0 : 1);
+
+  return age >= 0 ? age : null;
+}

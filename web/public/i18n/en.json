@@ -139,7 +139,41 @@
     },
     "loading": "Loading the standings…",
     "empty": "There are no standings for this season yet.",
-    "noMatches": "No drivers match your search."
+    "noMatches": "No drivers match your search.",
+    "profile": {
+      "back": "Back to drivers",
+      "loading": "Loading the driver…",
+      "notFound": "This driver could not be found.",
+      "bornOn": "Born on {{date}}",
+      "age": "{{age}} years old",
+      "number": "Number",
+      "code": "Code",
+      "nationality": "Nationality",
+      "team": "Team",
+      "stats": {
+        "title": "Career",
+        "races": "Races",
+        "wins": "Wins",
+        "podiums": "Podiums",
+        "poles": "Pole positions",
+        "retirements": "Retirements",
+        "titles": "Championships",
+        "points": "Points"
+      },
+      "seasons": {
+        "title": "Results by season",
+        "loading": "Loading the seasons…",
+        "empty": "This driver has no championship results.",
+        "table": {
+          "caption": "Results by season",
+          "season": "Season",
+          "team": "Team",
+          "position": "Pos.",
+          "points": "Points",
+          "wins": "Wins"
+        }
+      }
+    }
   },
   "teams": {
     "searchLabel": "Search teams",

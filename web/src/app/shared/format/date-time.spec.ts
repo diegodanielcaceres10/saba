@@ -1,4 +1,4 @@
-import { formatDay, formatTime } from './date-time';
+import { formatDay, formatFullDate, formatTime } from './date-time';
 
 const RACE_START = new Date('2024-03-24T04:00:00Z');
 const BUENOS_AIRES = 'America/Argentina/Buenos_Aires';
@@ -32,5 +32,23 @@ describe('formatTime', () => {
 
   it('uses the 24-hour clock in Spanish', () => {
     expect(formatTime(new Date('2024-03-24T15:30:00Z'), 'es', 'UTC')).toMatch(/15:30/);
+  });
+});
+
+describe('formatFullDate', () => {
+  it('writes the day, the month and the year in the requested language', () => {
+    const english = formatFullDate('1985-01-07', 'en');
+    const spanish = formatFullDate('1985-01-07', 'es');
+
+    expect(english).toContain('January');
+    expect(english).toContain('7');
+    expect(english).toContain('1985');
+    expect(spanish).toContain('enero');
+    expect(spanish).toContain('1985');
+  });
+
+  it('keeps the day it was given, as a calendar date has no time zone', () => {
+    expect(formatFullDate('1985-01-07', 'en')).not.toContain('6,');
+    expect(formatFullDate('1985-12-31', 'en')).toContain('December 31');
   });
 });
