@@ -1,0 +1,45 @@
+<div class="overflow-x-auto rounded-lg border border-secondary/20 bg-surface">
+  <table class="w-full text-left text-sm">
+    <caption class="sr-only">
+      {{
+        'drivers.profile.seasons.table.caption' | transloco
+      }}
+    </caption>
+    <thead class="border-b border-secondary/20 text-xs tracking-wide text-secondary uppercase">
+      <tr>
+        <th scope="col" class="px-3 py-2 font-medium">
+          {{ 'drivers.profile.seasons.table.season' | transloco }}
+        </th>
+        <th scope="col" class="px-3 py-2 font-medium">
+          {{ 'drivers.profile.seasons.table.team' | transloco }}
+        </th>
+        <th scope="col" class="px-3 py-2 font-medium">
+          {{ 'drivers.profile.seasons.table.position' | transloco }}
+        </th>
+        <th scope="col" class="px-3 py-2 text-right font-medium">
+          {{ 'drivers.profile.seasons.table.points' | transloco }}
+        </th>
+        <th scope="col" class="px-3 py-2 text-right font-medium">
+          {{ 'drivers.profile.seasons.table.wins' | transloco }}
+        </th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-secondary/10">
+      @for (row of rows(); track row.season) {
+        <tr>
+          <th scope="row" class="px-3 py-2 font-medium tabular-nums" data-testid="season">
+            {{ row.season }}
+          </th>
+          <td class="px-3 py-2 text-secondary" data-testid="team">{{ row.team ?? '—' }}</td>
+          <td class="px-3 py-2 tabular-nums" data-testid="position">{{ row.position ?? '—' }}</td>
+          <td class="px-3 py-2 text-right font-semibold tabular-nums" data-testid="points">
+            {{ row.points }}
+          </td>
+          <td class="px-3 py-2 text-right text-secondary tabular-nums" data-testid="wins">
+            {{ row.wins }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
