@@ -1,0 +1,72 @@
+<div class="overflow-x-auto rounded-lg border border-secondary/20 bg-surface">
+  <table class="w-full text-left text-sm">
+    <caption class="sr-only">
+      {{
+        caption()
+      }}
+    </caption>
+    <thead class="border-b border-secondary/20 text-xs tracking-wide text-secondary uppercase">
+      <tr>
+        <th scope="col" class="px-3 py-2 font-medium">
+          {{ 'drivers.profile.races.table.round' | transloco }}
+        </th>
+        <th scope="col" class="px-3 py-2 font-medium">
+          {{ 'drivers.profile.races.table.grandPrix' | transloco }}
+        </th>
+        <th scope="col" class="hidden px-3 py-2 font-medium md:table-cell">
+          {{ 'drivers.profile.races.table.date' | transloco }}
+        </th>
+        <th scope="col" class="hidden px-3 py-2 font-medium md:table-cell">
+          {{ 'drivers.profile.races.table.team' | transloco }}
+        </th>
+        <th scope="col" class="hidden px-3 py-2 font-medium md:table-cell">
+          {{ 'drivers.profile.races.table.grid' | transloco }}
+        </th>
+        <th scope="col" class="px-3 py-2 font-medium">
+          {{ 'drivers.profile.races.table.position' | transloco }}
+        </th>
+        <th scope="col" class="px-3 py-2 text-right font-medium">
+          {{ 'drivers.profile.races.table.points' | transloco }}
+        </th>
+        <th scope="col" class="px-3 py-2 font-medium">
+          {{ 'drivers.profile.races.table.status' | transloco }}
+        </th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-secondary/10">
+      @for (row of rows(); track row.season + '-' + row.round + '-' + $index) {
+        <tr>
+          <td class="px-3 py-2 text-secondary tabular-nums" data-testid="round">{{ row.round }}</td>
+          <th scope="row" class="px-3 py-2 font-normal">
+            <a
+              class="font-medium hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+              data-testid="race"
+              [routerLink]="['/calendar', row.season, row.round]"
+              >{{ row.raceName }}</a
+            >
+          </th>
+          <td class="hidden px-3 py-2 text-secondary md:table-cell" data-testid="date">
+            {{ row.date }}
+          </td>
+          <td class="hidden px-3 py-2 text-secondary md:table-cell" data-testid="team">
+            {{ row.team ?? '—' }}
+          </td>
+          <td class="hidden px-3 py-2 text-secondary tabular-nums md:table-cell" data-testid="grid">
+            @if (row.grid === null) {
+              —
+            } @else if (row.grid === 0) {
+              {{ 'drivers.profile.races.table.pitLane' | transloco }}
+            } @else {
+              {{ row.grid }}
+            }
+          </td>
+          <td class="px-3 py-2 tabular-nums" data-testid="position">{{ row.position ?? '—' }}</td>
+          <td class="px-3 py-2 text-right font-semibold tabular-nums" data-testid="points">
+            {{ row.points }}
+          </td>
+          <td class="px-3 py-2 text-secondary" data-testid="status">{{ row.status ?? '—' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

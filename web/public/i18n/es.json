@@ -172,6 +172,23 @@
           "points": "Puntos",
           "wins": "Victorias"
         }
+      },
+      "races": {
+        "table": {
+          "caption": "Carreras de la temporada",
+          "round": "Ronda",
+          "grandPrix": "Gran Premio",
+          "date": "Fecha",
+          "team": "Equipo",
+          "grid": "Parrilla",
+          "position": "Pos.",
+          "points": "Puntos",
+          "status": "Estado",
+          "pitLane": "Pit lane"
+        },
+        "title": "Historial de carreras",
+        "loading": "Cargando las carreras…",
+        "empty": "Este piloto no tiene resultados de carrera."
       }
     }
   },

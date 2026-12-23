@@ -305,4 +305,115 @@ describe('DriverProfileViewModel', () => {
       });
     });
   });
+
+  describe('the race history', () => {
+    const raceIn = (season: number, round: number) =>
+      careerResult({ season, round, raceName: `${season} round ${round}` });
+
+    /** The career as the data layer gives it: oldest first. */
+    const HAMILTON_CAREER: readonly CareerResult[] = [
+      raceIn(2007, 1),
+      raceIn(2007, 2),
+      raceIn(2008, 1),
+      raceIn(2020, 1),
+      raceIn(2020, 2),
+      raceIn(2020, 3),
+    ];
+    const ALONSO_CAREER: readonly CareerResult[] = [
+      raceIn(2007, 5),
+      raceIn(2012, 1),
+      raceIn(2015, 4),
+    ];
+
+    beforeEach(() => {
+      getCareer.mockImplementation((id: string) =>
+        of(id === 'alonso' ? ALONSO_CAREER : HAMILTON_CAREER),
+      );
+    });
+
+    it('lists the seasons in which the driver raced, the most recent first', async () => {
+      const viewModel = await create();
+
+      expect(viewModel.raceSeasons()).toEqual([2020, 2008, 2007]);
+    });
+
+    it('shows the most recent season at first, with its races in round order', async () => {
+      const viewModel = await create();
+
+      expect(viewModel.selectedRaceSeason()).toBe(2020);
+      expect(viewModel.races().map((race) => race.raceName)).toEqual([
+        '2020 round 1',
+        '2020 round 2',
+        '2020 round 3',
+      ]);
+    });
+
+    it('shows the races of the season the user chooses', async () => {
+      const viewModel = await create();
+
+      viewModel.selectRaceSeason(2007);
+
+      expect(viewModel.selectedRaceSeason()).toBe(2007);
+      expect(viewModel.races().map((race) => race.round)).toEqual([1, 2]);
+    });
+
+    it('ignores a season in which the driver did not race', async () => {
+      const viewModel = await create();
+
+      viewModel.selectRaceSeason(1999);
+
+      expect(viewModel.selectedRaceSeason()).toBe(2020);
+    });
+
+    it('does not remember an ignored choice for a driver who did race that season', async () => {
+      const viewModel = await create('hamilton');
+      // Hamilton did not race in 2012, so the choice is ignored. Alonso did, but not as his latest.
+      viewModel.selectRaceSeason(2012);
+
+      params.next(idParam('alonso'));
+      await settle();
+
+      expect(viewModel.selectedRaceSeason()).toBe(2015);
+      expect(viewModel.raceSeasons()).toEqual([2015, 2012, 2007]);
+    });
+
+    it('goes back to the most recent season when the page moves to another driver', async () => {
+      const viewModel = await create('hamilton');
+      viewModel.selectRaceSeason(2007);
+
+      params.next(idParam('alonso'));
+      await settle();
+
+      expect(viewModel.selectedRaceSeason()).toBe(2015);
+    });
+
+    it('has nothing to show while the career is being fetched', async () => {
+      getCareer.mockReturnValue(new Subject());
+
+      const viewModel = await createWhilePending();
+
+      expect(viewModel.raceSeasons()).toEqual([]);
+      expect(viewModel.selectedRaceSeason()).toBeNull();
+      expect(viewModel.races()).toEqual([]);
+    });
+
+    it('has nothing to show when the career cannot be loaded', async () => {
+      getCareer.mockReturnValue(throwError(() => new ApiError('network')));
+
+      const viewModel = await create();
+
+      expect(viewModel.selectedRaceSeason()).toBeNull();
+      expect(viewModel.races()).toEqual([]);
+    });
+
+    it('has nothing to show for a driver without races', async () => {
+      getCareer.mockReturnValue(of([]));
+
+      const viewModel = await create();
+
+      expect(viewModel.raceSeasons()).toEqual([]);
+      expect(viewModel.selectedRaceSeason()).toBeNull();
+      expect(viewModel.races()).toEqual([]);
+    });
+  });
 });

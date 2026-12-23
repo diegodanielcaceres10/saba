@@ -110,3 +110,16 @@ export function ageOf(dateOfBirth: string | null, today: Date): number | null {
 
   return age >= 0 ? age : null;
 }
+
+/** The seasons in which the driver raced, each once, the most recent first. */
+export function seasonsRaced(results: readonly CareerResult[]): number[] {
+  return [...new Set(results.map(({ season }) => season))].sort((a, b) => b - a);
+}
+
+/**
+ * The results of one season in round order. When a car was shared in a race, both entries are
+ * kept in the order given, as sorting is stable.
+ */
+export function racesOfSeason(results: readonly CareerResult[], season: number): CareerResult[] {
+  return results.filter((result) => result.season === season).sort((a, b) => a.round - b.round);
+}

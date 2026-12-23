@@ -92,7 +92,7 @@ describe('DriverProfilePage', () => {
       backLink: () => el.querySelector('a[href="/drivers"]'),
       stat: (key: string) =>
         el.querySelector(`[data-testid="stat-${key}"] [data-testid="value"]`)?.textContent?.trim(),
-      rows: () => Array.from(el.querySelectorAll('tbody tr')),
+      rows: () => Array.from(el.querySelectorAll('app-season-results-table tbody tr')),
       button: (label: string) =>
         Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === label) ??
         null,
@@ -290,7 +290,7 @@ describe('DriverProfilePage', () => {
       const { text, el } = await open();
 
       expect(text()).toContain('This driver has no championship results.');
-      expect(el.querySelector('table')).toBeNull();
+      expect(el.querySelector('app-season-results-table')).toBeNull();
     });
 
     it('can fail without hiding the driver, and can be retried', async () => {
@@ -309,6 +309,136 @@ describe('DriverProfilePage', () => {
       expect(el.querySelector('[role="alert"]')).toBeNull();
       expect(rows()).toHaveLength(3);
       expect(stat('titles')).toBe('2');
+    });
+  });
+
+  describe('the race history', () => {
+    const raceIn = (season: number, round: number, raceName: string) =>
+      careerResult({ season, round, raceName, positionText: String(round), position: round });
+
+    /** The career as the data layer gives it: oldest first. */
+    const HISTORY: readonly CareerResult[] = [
+      raceIn(2007, 1, 'Australian Grand Prix'),
+      raceIn(2007, 2, 'Malaysian Grand Prix'),
+      raceIn(2020, 1, 'Austrian Grand Prix'),
+      raceIn(2020, 2, 'Styrian Grand Prix'),
+      raceIn(2020, 3, 'Hungarian Grand Prix'),
+    ];
+
+    beforeEach(() => {
+      getCareer.mockImplementation(() => of(HISTORY));
+    });
+
+    const races = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('[data-testid="race"]')).map((a) => a.textContent?.trim());
+    const seasonSelect = (el: HTMLElement) =>
+      el.querySelector('app-season-select select') as HTMLSelectElement;
+
+    it('has a title', async () => {
+      const { text } = await open();
+
+      expect(text()).toContain('Race history');
+    });
+
+    it('offers the seasons in which the driver raced, the most recent first', async () => {
+      const { el } = await open();
+
+      const select = seasonSelect(el);
+      const options = Array.from(select.querySelectorAll('option')).map((o) =>
+        o.textContent?.trim(),
+      );
+      expect(options).toEqual(['2020', '2007']);
+      expect(select.value).toBe('2020');
+      expect(select.getAttribute('aria-label')).toBe('Season');
+    });
+
+    it('shows the races of the most recent season first, in round order', async () => {
+      const { el } = await open();
+
+      expect(races(el)).toEqual([
+        'Austrian Grand Prix',
+        'Styrian Grand Prix',
+        'Hungarian Grand Prix',
+      ]);
+    });
+
+    it('shows the races of the season that is chosen', async () => {
+      const { harness, el } = await open();
+      const select = seasonSelect(el);
+
+      select.value = '2007';
+      select.dispatchEvent(new Event('change'));
+      await harness.fixture.whenStable();
+
+      expect(races(el)).toEqual(['Australian Grand Prix', 'Malaysian Grand Prix']);
+    });
+
+    it('links each race to its own page, where the results are', async () => {
+      const { el } = await open();
+
+      expect(el.querySelector('[data-testid="race"]')?.getAttribute('href')).toBe(
+        '/calendar/2020/1',
+      );
+    });
+
+    it('shows a loading message while the races are being fetched', async () => {
+      getCareer.mockReturnValue(new Subject());
+
+      const { text } = await openWhilePending();
+
+      expect(text()).toContain('Loading the races…');
+      expect(text()).toContain('Race history');
+    });
+
+    it('says so when the driver has no races', async () => {
+      getCareer.mockReturnValue(of([]));
+
+      const { el, text } = await open();
+
+      expect(text()).toContain('This driver has no race results.');
+      expect(el.querySelector('app-race-history-table')).toBeNull();
+      expect(el.querySelector('app-season-select')).toBeNull();
+    });
+
+    it('is left out when the career cannot be loaded, as the failure is already shown once', async () => {
+      getCareer.mockReturnValue(throwError(() => new ApiError('network')));
+
+      const { el, text } = await open();
+
+      expect(el.querySelectorAll('[role="alert"]')).toHaveLength(1);
+      expect(text()).not.toContain('Race history');
+    });
+
+    it('goes back to the most recent season when the page moves to another driver', async () => {
+      const ALONSO: readonly CareerResult[] = [
+        raceIn(2007, 5, 'Hungarian Grand Prix 2007'),
+        raceIn(2015, 1, 'Australian Grand Prix 2015'),
+      ];
+      // The driver that is shown comes from the data service, so each identifier needs its own.
+      getInfo.mockImplementation((id: string) => of(info({ id })));
+      getCareer.mockImplementation((id: string) => of(id === 'alonso' ? ALONSO : HISTORY));
+      const { harness, el } = await open();
+      const select = seasonSelect(el);
+      select.value = '2007';
+      select.dispatchEvent(new Event('change'));
+      await harness.fixture.whenStable();
+      expect(races(el)).toEqual(['Australian Grand Prix', 'Malaysian Grand Prix']);
+
+      await harness.navigateByUrl('/drivers/alonso');
+      await harness.fixture.whenStable();
+
+      expect(seasonSelect(el).value).toBe('2015');
+      expect(races(el)).toEqual(['Australian Grand Prix 2015']);
+    });
+
+    it('is written in the active language', async () => {
+      const { harness, el, text } = await open();
+
+      await TestBed.inject(LanguageService).select('es');
+      await harness.fixture.whenStable();
+
+      expect(text()).toContain('Historial de carreras');
+      expect(seasonSelect(el).getAttribute('aria-label')).toBe('Temporada');
     });
   });
 

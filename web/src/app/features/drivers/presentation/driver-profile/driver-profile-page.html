@@ -121,6 +121,45 @@
             }
           </div>
         </section>
+
+        <!-- A failed career is already shown once, with its retry, next to the totals. -->
+        @if (viewModel.careerState() !== 'error') {
+          <section class="mt-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="text-sm font-semibold tracking-wide text-secondary uppercase">
+                {{ 'drivers.profile.races.title' | transloco }}
+              </h2>
+              @if (viewModel.raceSeasons().length > 0) {
+                <app-season-select
+                  [seasons]="viewModel.raceSeasons()"
+                  [selected]="viewModel.selectedRaceSeason()"
+                  [label]="'common.season.label' | transloco"
+                  (selectedChange)="viewModel.selectRaceSeason($event)"
+                />
+              }
+            </div>
+            <div class="mt-3">
+              @switch (viewModel.careerState()) {
+                @case ('loading') {
+                  <p role="status" class="text-secondary">
+                    {{ 'drivers.profile.races.loading' | transloco }}
+                  </p>
+                }
+                @case ('ready') {
+                  @if (viewModel.races().length === 0) {
+                    <p class="text-secondary">{{ 'drivers.profile.races.empty' | transloco }}</p>
+                  } @else {
+                    <app-race-history-table
+                      [races]="viewModel.races()"
+                      [locale]="locale()"
+                      [caption]="'drivers.profile.races.table.caption' | transloco"
+                    />
+                  }
+                }
+              }
+            </div>
+          </section>
+        }
       }
     }
   }

@@ -1,4 +1,12 @@
-import { ageOf, careerStatsOf, latestTeamOf, titlesOf, totalPointsOf } from './driver-profile';
+import {
+  ageOf,
+  careerStatsOf,
+  latestTeamOf,
+  racesOfSeason,
+  seasonsRaced,
+  titlesOf,
+  totalPointsOf,
+} from './driver-profile';
 import { careerResult, seasonStanding, team } from './testing/profile-builders';
 
 const finish = (positionText: string, overrides = {}) =>
@@ -171,5 +179,60 @@ describe('ageOf', () => {
 
   it('is unknown for a birth that is still to come', () => {
     expect(ageOf('2030-01-01', on('2025-06-01'))).toBeNull();
+  });
+});
+
+describe('seasonsRaced', () => {
+  it('lists each season once, the most recent first', () => {
+    const results = [
+      careerResult({ season: 2007, round: 1 }),
+      careerResult({ season: 2020, round: 1 }),
+      careerResult({ season: 2007, round: 2 }),
+      careerResult({ season: 2008, round: 1 }),
+    ];
+
+    expect(seasonsRaced(results)).toEqual([2020, 2008, 2007]);
+  });
+
+  it('is empty for a driver without races', () => {
+    expect(seasonsRaced([])).toEqual([]);
+  });
+});
+
+describe('racesOfSeason', () => {
+  const results = [
+    careerResult({ season: 2020, round: 3, raceName: 'Third' }),
+    careerResult({ season: 2007, round: 1, raceName: 'Other season' }),
+    careerResult({ season: 2020, round: 1, raceName: 'First' }),
+    careerResult({ season: 2020, round: 2, raceName: 'Second' }),
+  ];
+
+  it('are the races of that season only, in round order', () => {
+    expect(racesOfSeason(results, 2020).map((r) => r.raceName)).toEqual([
+      'First',
+      'Second',
+      'Third',
+    ]);
+  });
+
+  it('keeps both entries of a race in which a car was shared, in the order given', () => {
+    const shared = [
+      careerResult({ season: 1950, round: 4, position: 3, positionText: '3', points: 2 }),
+      careerResult({ season: 1950, round: 4, position: 3, positionText: '3', points: 1 }),
+    ];
+
+    expect(racesOfSeason(shared, 1950).map((r) => r.points)).toEqual([2, 1]);
+  });
+
+  it('is empty for a season in which the driver did not race', () => {
+    expect(racesOfSeason(results, 2015)).toEqual([]);
+  });
+
+  it('does not change the list it is given', () => {
+    const original = [...results];
+
+    racesOfSeason(results, 2020);
+
+    expect(results).toEqual(original);
   });
 });

@@ -6,8 +6,10 @@ import { Clock } from '@core/time/clock';
 import { formatFullDate } from '@shared/format/date-time';
 import { formatNumber } from '@shared/format/number';
 import { ErrorNotice } from '@shared/ui/error-notice/error-notice';
+import { SeasonSelect } from '@shared/ui/season-select/season-select';
 import { ageOf } from '../../domain/driver-profile';
 import { badgeOf } from '../../domain/driver-standing';
+import { RaceHistoryTable } from './race-history-table';
 import { SeasonResultsTable } from './season-results-table';
 import { DriverProfileViewModel } from './driver-profile.view-model';
 
@@ -15,7 +17,14 @@ const NOT_KNOWN_YET = '—';
 
 @Component({
   selector: 'app-driver-profile-page',
-  imports: [RouterLink, ErrorNotice, SeasonResultsTable, TranslocoPipe],
+  imports: [
+    RouterLink,
+    ErrorNotice,
+    RaceHistoryTable,
+    SeasonResultsTable,
+    SeasonSelect,
+    TranslocoPipe,
+  ],
   providers: [DriverProfileViewModel],
   templateUrl: './driver-profile-page.html',
 })

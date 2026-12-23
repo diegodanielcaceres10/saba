@@ -1,4 +1,4 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, inject, linkedSignal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { ApiErrorKind } from '@core/api/jolpica/api-error';
@@ -8,6 +8,8 @@ import {
   CareerStats,
   careerStatsOf,
   latestTeamOf,
+  racesOfSeason,
+  seasonsRaced,
   titlesOf,
   totalPointsOf,
 } from '../../domain/driver-profile';
@@ -100,6 +102,41 @@ export class DriverProfileViewModel {
   readonly stats = computed<CareerStats | null>(() =>
     this.careerResource.hasValue() ? careerStatsOf(this.careerResource.value()) : null,
   );
+
+  private readonly loadedCareer = computed(() =>
+    this.careerResource.hasValue() ? this.careerResource.value() : null,
+  );
+
+  /** The seasons in which the driver raced, the most recent first. */
+  readonly raceSeasons = computed(() => {
+    const career = this.loadedCareer();
+    return career ? seasonsRaced(career) : [];
+  });
+
+  /** The season the user chose. Another driver starts with no choice. */
+  private readonly chosenRaceSeason = linkedSignal<string | undefined, number | null>({
+    source: this.knownId,
+    computation: () => null,
+  });
+
+  /** The season whose races are shown: the one chosen, or else the most recent. */
+  readonly selectedRaceSeason = computed(() => {
+    const seasons = this.raceSeasons();
+    const chosen = this.chosenRaceSeason();
+    return chosen !== null && seasons.includes(chosen) ? chosen : (seasons[0] ?? null);
+  });
+
+  /** The races of the selected season, in round order. */
+  readonly races = computed(() => {
+    const career = this.loadedCareer();
+    const season = this.selectedRaceSeason();
+    return career && season !== null ? racesOfSeason(career, season) : [];
+  });
+
+  /** A season in which the driver did not race is ignored when read, so it cannot be shown. */
+  selectRaceSeason(season: number): void {
+    this.chosenRaceSeason.set(season);
+  }
 
   retry(): void {
     this.infoResource.reload();

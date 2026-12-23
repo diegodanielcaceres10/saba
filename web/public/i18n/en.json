@@ -172,6 +172,23 @@
           "points": "Points",
           "wins": "Wins"
         }
+      },
+      "races": {
+        "table": {
+          "caption": "Races of the season",
+          "round": "Rd.",
+          "grandPrix": "Grand Prix",
+          "date": "Date",
+          "team": "Team",
+          "grid": "Grid",
+          "position": "Pos.",
+          "points": "Points",
+          "status": "Status",
+          "pitLane": "Pit lane"
+        },
+        "title": "Race history",
+        "loading": "Loading the races…",
+        "empty": "This driver has no race results."
       }
     }
   },
