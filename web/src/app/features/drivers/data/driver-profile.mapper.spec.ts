@@ -1,6 +1,16 @@
 import { ApiError } from '@core/api/jolpica/api-error';
-import { CareerRaceDto, DriverInfoDto, SeasonStandingListDto } from './driver-profile.dto';
-import { toCareerResults, toDriverInfo, toSeasonStanding } from './driver-profile.mapper';
+import {
+  CareerRaceDto,
+  DriverInfoDto,
+  SeasonStandingListDto,
+  SprintRaceDto,
+} from './driver-profile.dto';
+import {
+  toCareerResults,
+  toDriverInfo,
+  toSeasonStanding,
+  toSprintPoints,
+} from './driver-profile.mapper';
 import {
   EARLY_DRIVER,
   HAMILTON,
@@ -9,6 +19,8 @@ import {
   RACE_WIN,
   SEASON_2007,
   SEASON_2020,
+  SPRINT_2021,
+  SPRINT_2023,
 } from './testing/driver-profile.fixtures';
 
 describe('toDriverInfo', () => {
@@ -182,6 +194,42 @@ describe('toCareerResults', () => {
 
     it('rejects points that are not a number', () => {
       expect(invalid({ Results: [{ ...RACE_WIN.Results![0], points: 'many' }] })).toThrow(ApiError);
+    });
+  });
+});
+
+describe('toSprintPoints', () => {
+  it('maps the season, the round and the points of the sprint', () => {
+    expect(toSprintPoints(SPRINT_2023)).toEqual([{ season: 2023, round: 4, points: 8 }]);
+    expect(toSprintPoints(SPRINT_2021)).toEqual([{ season: 2021, round: 10, points: 2 }]);
+  });
+
+  it('keeps a sprint in which the driver did not score', () => {
+    expect(toSprintPoints({ ...SPRINT_2023, SprintResults: [{ points: '0' }] })[0].points).toBe(0);
+  });
+
+  it('gives nothing for a weekend without sprint results', () => {
+    expect(toSprintPoints({ ...SPRINT_2023, SprintResults: undefined })).toEqual([]);
+    expect(toSprintPoints({ ...SPRINT_2023, SprintResults: [] })).toEqual([]);
+  });
+
+  describe('invalid data', () => {
+    const invalid = (changes: Partial<Record<keyof SprintRaceDto, unknown>>) => () =>
+      toSprintPoints({ ...SPRINT_2023, ...changes } as SprintRaceDto);
+
+    it('rejects a season that is not a year', () => {
+      expect(invalid({ season: 'x' })).toThrow(ApiError);
+      expect(invalid({ season: '23' })).toThrow(ApiError);
+    });
+
+    it('rejects a round that is not a positive whole number', () => {
+      for (const round of ['x', '0', '1.5', '']) {
+        expect(invalid({ round }), round).toThrow(ApiError);
+      }
+    });
+
+    it('rejects points that are not a number', () => {
+      expect(invalid({ SprintResults: [{ points: 'many' }] })).toThrow(ApiError);
     });
   });
 });

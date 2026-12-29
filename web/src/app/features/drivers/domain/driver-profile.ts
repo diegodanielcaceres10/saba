@@ -45,6 +45,13 @@ export interface CareerResult {
   readonly team: Team | null;
 }
 
+/** The points a driver scored in the sprint of one race weekend. */
+export interface SprintPoints {
+  readonly season: number;
+  readonly round: number;
+  readonly points: number;
+}
+
 export interface CareerStats {
   readonly starts: number;
   readonly wins: number;
@@ -122,4 +129,50 @@ export function seasonsRaced(results: readonly CareerResult[]): number[] {
  */
 export function racesOfSeason(results: readonly CareerResult[], season: number): CareerResult[] {
   return results.filter((result) => result.season === season).sort((a, b) => a.round - b.round);
+}
+
+/** What a driver had after one round of a season, and what he scored in that weekend. */
+export interface EvolutionPoint {
+  readonly round: number;
+  readonly raceName: string;
+  /** Points of the weekend: those of the race and, when there was one, those of the sprint. */
+  readonly points: number;
+  /** Points of the season up to and including this round. */
+  readonly total: number;
+}
+
+/**
+ * The points of a driver round by round in one season, added up. A sprint counts for the
+ * weekend it belongs to, and one for a round in which the driver has no race entry is left out,
+ * as there is no Grand Prix to name it after. Where only the best results counted for the
+ * championship, as in the early seasons, the last total can be higher than the official one.
+ */
+export function pointsEvolutionOf(
+  races: readonly CareerResult[],
+  sprints: readonly SprintPoints[],
+  season: number,
+): EvolutionPoint[] {
+  const weekends = new Map<number, { raceName: string; points: number }>();
+
+  for (const race of races.filter((result) => result.season === season)) {
+    const weekend = weekends.get(race.round);
+    weekends.set(race.round, {
+      raceName: race.raceName,
+      points: (weekend?.points ?? 0) + race.points,
+    });
+  }
+  for (const sprint of sprints.filter((result) => result.season === season)) {
+    const weekend = weekends.get(sprint.round);
+    if (weekend) {
+      weekend.points += sprint.points;
+    }
+  }
+
+  let total = 0;
+  return [...weekends.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([round, { raceName, points }]) => {
+      total += points;
+      return { round, raceName, points, total };
+    });
 }

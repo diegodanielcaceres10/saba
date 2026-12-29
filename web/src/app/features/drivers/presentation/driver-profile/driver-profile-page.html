@@ -149,6 +149,31 @@
                   @if (viewModel.races().length === 0) {
                     <p class="text-secondary">{{ 'drivers.profile.races.empty' | transloco }}</p>
                   } @else {
+                    <!-- The career is known here, so a failure of the sprints is the only one left. -->
+                    <div class="mb-4">
+                      <h3
+                        class="mb-2 text-xs font-semibold tracking-wide text-secondary uppercase"
+                        data-testid="evolution-title"
+                      >
+                        {{ 'drivers.profile.evolution.title' | transloco }}
+                      </h3>
+                      @switch (viewModel.evolutionState()) {
+                        @case ('loading') {
+                          <p role="status" class="text-secondary">
+                            {{ 'drivers.profile.evolution.loading' | transloco }}
+                          </p>
+                        }
+                        @case ('error') {
+                          <app-error-notice
+                            [kind]="viewModel.sprintsErrorKind()"
+                            (retry)="viewModel.retrySprints()"
+                          />
+                        }
+                        @case ('ready') {
+                          <app-points-chart [points]="viewModel.evolution()" [locale]="locale()" />
+                        }
+                      }
+                    </div>
                     <app-race-history-table
                       [races]="viewModel.races()"
                       [locale]="locale()"

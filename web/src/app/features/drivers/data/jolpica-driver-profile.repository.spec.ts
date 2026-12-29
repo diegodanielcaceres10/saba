@@ -3,7 +3,7 @@ import { firstValueFrom, of, throwError } from 'rxjs';
 import { ApiError } from '@core/api/jolpica/api-error';
 import { JolpicaApi } from '@core/api/jolpica/jolpica-api';
 import { DriverProfileRepository } from '../domain/driver-profile.repository';
-import { CareerRaceDto } from './driver-profile.dto';
+import { CareerRaceDto, SprintRaceDto } from './driver-profile.dto';
 import { JolpicaDriverProfileRepository } from './jolpica-driver-profile.repository';
 import {
   HAMILTON,
@@ -12,6 +12,8 @@ import {
   RACE_WIN,
   SEASON_2007,
   SEASON_2020,
+  SPRINT_2021,
+  SPRINT_2023,
 } from './testing/driver-profile.fixtures';
 
 const META = { series: 'f1', url: 'u', limit: '100', offset: '0' };
@@ -172,6 +174,81 @@ describe('JolpicaDriverProfileRepository', () => {
     });
   });
 
+  describe('sprints', () => {
+    const sprintsPage = (races: readonly SprintRaceDto[], total = races.length) =>
+      page({ RaceTable: { Races: races } }, total);
+
+    it('asks for every sprint of the driver, written safely', async () => {
+      get.mockReturnValue(of(sprintsPage([], 0)));
+
+      await firstValueFrom(repository().getSprints('a/b c'));
+
+      expect(get).toHaveBeenCalledExactlyOnceWith('drivers/a%2Fb%20c/sprint', {
+        limit: 100,
+        offset: 0,
+      });
+    });
+
+    it('returns the points of each sprint, oldest first', async () => {
+      get.mockReturnValue(of(sprintsPage([SPRINT_2023, SPRINT_2021])));
+
+      const sprints = await firstValueFrom(repository().getSprints('hamilton'));
+
+      expect(sprints).toEqual([
+        { season: 2021, round: 10, points: 2 },
+        { season: 2023, round: 4, points: 8 },
+      ]);
+    });
+
+    it('orders the sprints of the same season by round', async () => {
+      const round = (n: string): SprintRaceDto => ({ ...SPRINT_2023, round: n });
+      get.mockReturnValue(of(sprintsPage([round('10'), round('2'), round('7')])));
+
+      const sprints = await firstValueFrom(repository().getSprints('hamilton'));
+
+      expect(sprints.map((s) => s.round)).toEqual([2, 7, 10]);
+    });
+
+    it('is empty for a driver who never took part in a sprint', async () => {
+      get.mockReturnValue(of(sprintsPage([], 0)));
+
+      expect(await firstValueFrom(repository().getSprints('farina'))).toEqual([]);
+    });
+
+    it('joins every page when there are more sprints than fit in one', async () => {
+      const sprint = (season: number): SprintRaceDto => ({
+        ...SPRINT_2023,
+        season: String(season),
+      });
+      get.mockImplementation((_path: string, query: { offset: number }) =>
+        of(sprintsPage(query.offset === 0 ? [sprint(2024), sprint(2025)] : [sprint(2023)], 101)),
+      );
+
+      const sprints = await firstValueFrom(repository().getSprints('hamilton'));
+
+      expect(sprints.map((s) => s.season)).toEqual([2023, 2024, 2025]);
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('fails with an invalid-response error when the race table is missing', async () => {
+      get.mockReturnValue(of(page({})));
+
+      await expect(firstValueFrom(repository().getSprints('hamilton'))).rejects.toMatchObject({
+        kind: 'invalid-response',
+      });
+    });
+
+    it('names the malformed sprint in the error', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      get.mockReturnValue(of(sprintsPage([SPRINT_2021, { ...SPRINT_2023, round: '0' }])));
+
+      const failure = await firstValueFrom(repository().getSprints('hamilton')).catch((e) => e);
+
+      expect(failure).toMatchObject({ kind: 'invalid-response' });
+      expect(failure.message).toContain('sprint #2');
+    });
+  });
+
   it('passes gateway errors through unchanged', async () => {
     get.mockReturnValue(throwError(() => new ApiError('rate-limited', 429)));
 
@@ -182,6 +259,9 @@ describe('JolpicaDriverProfileRepository', () => {
       kind: 'rate-limited',
     });
     await expect(firstValueFrom(repository().getCareer('hamilton'))).rejects.toMatchObject({
+      kind: 'rate-limited',
+    });
+    await expect(firstValueFrom(repository().getSprints('hamilton'))).rejects.toMatchObject({
       kind: 'rate-limited',
     });
   });

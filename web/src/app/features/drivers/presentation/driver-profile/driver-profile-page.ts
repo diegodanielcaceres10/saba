@@ -9,6 +9,7 @@ import { ErrorNotice } from '@shared/ui/error-notice/error-notice';
 import { SeasonSelect } from '@shared/ui/season-select/season-select';
 import { ageOf } from '../../domain/driver-profile';
 import { badgeOf } from '../../domain/driver-standing';
+import { PointsChart } from './points-chart';
 import { RaceHistoryTable } from './race-history-table';
 import { SeasonResultsTable } from './season-results-table';
 import { DriverProfileViewModel } from './driver-profile.view-model';
@@ -20,6 +21,7 @@ const NOT_KNOWN_YET = '—';
   imports: [
     RouterLink,
     ErrorNotice,
+    PointsChart,
     RaceHistoryTable,
     SeasonResultsTable,
     SeasonSelect,

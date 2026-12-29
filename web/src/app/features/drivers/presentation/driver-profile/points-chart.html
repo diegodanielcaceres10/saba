@@ -1,0 +1,91 @@
+<figure>
+  <svg role="img" class="h-auto w-full" [attr.viewBox]="viewBox">
+    <title>{{ 'drivers.profile.evolution.title' | transloco }}</title>
+    <desc>{{ 'drivers.profile.evolution.description' | transloco }}</desc>
+
+    @for (tick of yTicks(); track tick.y) {
+      <line
+        class="stroke-secondary/20"
+        [attr.x1]="left"
+        [attr.x2]="right"
+        [attr.y1]="tick.y"
+        [attr.y2]="tick.y"
+      />
+      <text
+        class="fill-secondary text-[11px]"
+        text-anchor="end"
+        data-testid="y-tick"
+        [attr.x]="left - 8"
+        [attr.y]="tick.y + 4"
+      >
+        {{ tick.label }}
+      </text>
+    }
+
+    @if (dots().length > 0) {
+      <path class="fill-accent/15" data-testid="area" [attr.d]="area()" />
+      <path
+        class="fill-none stroke-accent stroke-2"
+        stroke-linejoin="round"
+        data-testid="line"
+        [attr.d]="line()"
+      />
+      @for (dot of dots(); track dot.round) {
+        <text
+          class="fill-secondary text-[11px]"
+          text-anchor="middle"
+          data-testid="x-tick"
+          [attr.x]="dot.x"
+          [attr.y]="base + 18"
+        >
+          {{ dot.round }}
+        </text>
+        <circle
+          class="cursor-pointer fill-accent stroke-base stroke-2 outline-none hover:[r:6px] focus-visible:stroke-text focus-visible:[r:6px]"
+          r="4"
+          tabindex="0"
+          data-testid="dot"
+          [attr.cx]="dot.x"
+          [attr.cy]="dot.y"
+        >
+          <title>
+            {{
+              'drivers.profile.evolution.point'
+                | transloco: { race: dot.race, round: dot.round, total: dot.total }
+            }}
+          </title>
+        </circle>
+      }
+    }
+  </svg>
+
+  <figcaption class="mt-2 text-xs text-secondary">
+    {{ 'drivers.profile.evolution.note' | transloco }}
+  </figcaption>
+
+  <table class="sr-only">
+    <caption>
+      {{
+        'drivers.profile.evolution.title' | transloco
+      }}
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ 'drivers.profile.evolution.table.round' | transloco }}</th>
+        <th scope="col">{{ 'drivers.profile.evolution.table.grandPrix' | transloco }}</th>
+        <th scope="col">{{ 'drivers.profile.evolution.table.points' | transloco }}</th>
+        <th scope="col">{{ 'drivers.profile.evolution.table.total' | transloco }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.round) {
+        <tr>
+          <th scope="row">{{ row.round }}</th>
+          <td>{{ row.raceName }}</td>
+          <td>{{ row.points }}</td>
+          <td>{{ row.total }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</figure>

@@ -46,3 +46,13 @@ export interface CareerRaceDto {
 export interface CareerResponseDto {
   readonly RaceTable?: { readonly Races?: readonly CareerRaceDto[] };
 }
+
+export interface SprintRaceDto {
+  readonly season: string;
+  readonly round: string;
+  readonly SprintResults?: readonly { readonly points: string }[];
+}
+
+export interface SprintsResponseDto {
+  readonly RaceTable?: { readonly Races?: readonly SprintRaceDto[] };
+}

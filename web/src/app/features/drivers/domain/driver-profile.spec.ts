@@ -2,6 +2,7 @@ import {
   ageOf,
   careerStatsOf,
   latestTeamOf,
+  pointsEvolutionOf,
   racesOfSeason,
   seasonsRaced,
   titlesOf,
@@ -234,5 +235,80 @@ describe('racesOfSeason', () => {
     racesOfSeason(results, 2020);
 
     expect(results).toEqual(original);
+  });
+});
+
+describe('pointsEvolutionOf', () => {
+  const race = (round: number, points: number, season = 2020) =>
+    careerResult({ season, round, raceName: `Round ${round}`, points });
+  const sprint = (round: number, points: number, season = 2020) => ({ season, round, points });
+
+  it('adds up the points race by race, in round order', () => {
+    const races = [race(3, 15), race(1, 25), race(2, 18)];
+
+    const evolution = pointsEvolutionOf(races, [], 2020);
+
+    expect(evolution.map((p) => p.round)).toEqual([1, 2, 3]);
+    expect(evolution.map((p) => p.points)).toEqual([25, 18, 15]);
+    expect(evolution.map((p) => p.total)).toEqual([25, 43, 58]);
+  });
+
+  it('names each point after its Grand Prix', () => {
+    expect(pointsEvolutionOf([race(1, 25)], [], 2020)[0].raceName).toBe('Round 1');
+  });
+
+  it('adds the points of the sprint of the same weekend to those of the race', () => {
+    const evolution = pointsEvolutionOf([race(1, 25), race(2, 18)], [sprint(2, 7)], 2020);
+
+    expect(evolution.map((p) => p.points)).toEqual([25, 25]);
+    expect(evolution.map((p) => p.total)).toEqual([25, 50]);
+  });
+
+  it('does not add a sprint of another season', () => {
+    const evolution = pointsEvolutionOf([race(1, 25)], [sprint(1, 8, 2021)], 2020);
+
+    expect(evolution[0].total).toBe(25);
+  });
+
+  it('does not add a sprint of a round in which there is no race', () => {
+    const evolution = pointsEvolutionOf([race(1, 25)], [sprint(9, 8)], 2020);
+
+    expect(evolution).toHaveLength(1);
+    expect(evolution[0].total).toBe(25);
+  });
+
+  it('adds the entries of a round in which the driver has more than one', () => {
+    const evolution = pointsEvolutionOf([race(1, 2), race(1, 1.5)], [], 2020);
+
+    expect(evolution).toHaveLength(1);
+    expect(evolution[0].points).toBe(3.5);
+  });
+
+  it('keeps the fractions of the points', () => {
+    const evolution = pointsEvolutionOf([race(1, 12.5), race(2, 0.5)], [], 2020);
+
+    expect(evolution.map((p) => p.total)).toEqual([12.5, 13]);
+  });
+
+  it('counts only the season asked for', () => {
+    const races = [race(1, 25, 2019), race(1, 18, 2020)];
+
+    expect(pointsEvolutionOf(races, [], 2020).map((p) => p.total)).toEqual([18]);
+  });
+
+  it('is empty for a season without races', () => {
+    expect(pointsEvolutionOf([race(1, 25)], [], 2015)).toEqual([]);
+    expect(pointsEvolutionOf([], [], 2020)).toEqual([]);
+  });
+
+  it('does not change the lists it is given', () => {
+    const races = [race(2, 18), race(1, 25)];
+    const sprints = [sprint(2, 7)];
+    const [racesBefore, sprintsBefore] = [[...races], [...sprints]];
+
+    pointsEvolutionOf(races, sprints, 2020);
+
+    expect(races).toEqual(racesBefore);
+    expect(sprints).toEqual(sprintsBefore);
   });
 });

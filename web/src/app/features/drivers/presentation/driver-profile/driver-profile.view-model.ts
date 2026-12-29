@@ -8,6 +8,7 @@ import {
   CareerStats,
   careerStatsOf,
   latestTeamOf,
+  pointsEvolutionOf,
   racesOfSeason,
   seasonsRaced,
   titlesOf,
@@ -57,6 +58,11 @@ export class DriverProfileViewModel {
   private readonly careerResource = rxResource({
     params: () => this.knownId(),
     stream: ({ params: id }) => this.repository.getCareer(id),
+  });
+
+  private readonly sprintsResource = rxResource({
+    params: () => this.knownId(),
+    stream: ({ params: id }) => this.repository.getSprints(id),
   });
 
   /** How the driver finished every season, the most recent first. */
@@ -133,6 +139,30 @@ export class DriverProfileViewModel {
     return career && season !== null ? racesOfSeason(career, season) : [];
   });
 
+  readonly sprintsState = computed(() => loadStateOf(this.sprintsResource.status()));
+
+  readonly sprintsErrorKind = computed<ApiErrorKind | null>(() =>
+    errorKindOf(this.sprintsResource.error()),
+  );
+
+  /** The points can only be drawn once both the races and the sprints are known. */
+  readonly evolutionState = computed<LoadState>(() => {
+    const states = [this.careerState(), this.sprintsState()];
+    if (states.includes('error')) {
+      return 'error';
+    }
+    return states.includes('loading') ? 'loading' : 'ready';
+  });
+
+  /** The points of the selected season, round by round. */
+  readonly evolution = computed(() => {
+    const career = this.loadedCareer();
+    const season = this.selectedRaceSeason();
+    return career && this.sprintsResource.hasValue() && season !== null
+      ? pointsEvolutionOf(career, this.sprintsResource.value(), season)
+      : [];
+  });
+
   /** A season in which the driver did not race is ignored when read, so it cannot be shown. */
   selectRaceSeason(season: number): void {
     this.chosenRaceSeason.set(season);
@@ -148,5 +178,9 @@ export class DriverProfileViewModel {
 
   retryCareer(): void {
     this.careerResource.reload();
+  }
+
+  retrySprints(): void {
+    this.sprintsResource.reload();
   }
 }

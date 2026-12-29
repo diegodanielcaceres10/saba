@@ -189,6 +189,19 @@
         "title": "Historial de carreras",
         "loading": "Cargando las carreras…",
         "empty": "Este piloto no tiene resultados de carrera."
+      },
+      "evolution": {
+        "title": "Puntos por ronda",
+        "description": "Puntos sumados en la temporada, ronda por ronda.",
+        "note": "Puntos de cada carrera y sprint. En las temporadas en que solo contaban los mejores resultados, el total puede superar al oficial.",
+        "point": "{{race}}, ronda {{round}}: {{total}} puntos",
+        "table": {
+          "round": "Ronda",
+          "grandPrix": "Gran Premio",
+          "points": "Puntos",
+          "total": "Total"
+        },
+        "loading": "Cargando los puntos…"
       }
     }
   },

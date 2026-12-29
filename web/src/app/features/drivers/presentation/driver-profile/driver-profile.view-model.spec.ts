@@ -3,7 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { ApiError } from '@core/api/jolpica/api-error';
-import { CareerResult, DriverInfo, SeasonStanding } from '../../domain/driver-profile';
+import {
+  CareerResult,
+  DriverInfo,
+  SeasonStanding,
+  SprintPoints,
+} from '../../domain/driver-profile';
 import { DriverProfileRepository } from '../../domain/driver-profile.repository';
 import { careerResult, seasonStanding, team } from '../../domain/testing/profile-builders';
 import { DriverProfileViewModel } from './driver-profile.view-model';
@@ -55,6 +60,7 @@ describe('DriverProfileViewModel', () => {
   const getInfo = vi.fn();
   const getSeasons = vi.fn();
   const getCareer = vi.fn();
+  const getSprints = vi.fn();
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
   const idParam = (id: string | null) => convertToParamMap(id === null ? {} : { id });
@@ -65,7 +71,10 @@ describe('DriverProfileViewModel', () => {
     TestBed.configureTestingModule({
       providers: [
         DriverProfileViewModel,
-        { provide: DriverProfileRepository, useValue: { getInfo, getSeasons, getCareer } },
+        {
+          provide: DriverProfileRepository,
+          useValue: { getInfo, getSeasons, getCareer, getSprints },
+        },
         {
           provide: ActivatedRoute,
           useValue: { paramMap: params.asObservable(), snapshot: { paramMap: params.value } },
@@ -96,6 +105,7 @@ describe('DriverProfileViewModel', () => {
     getInfo.mockReset().mockImplementation((id: string) => of(info(id)));
     getSeasons.mockReset().mockImplementation(() => of(SEASONS));
     getCareer.mockReset().mockImplementation(() => of(CAREER));
+    getSprints.mockReset().mockImplementation(() => of([]));
   });
 
   describe('the driver', () => {
@@ -414,6 +424,121 @@ describe('DriverProfileViewModel', () => {
       expect(viewModel.raceSeasons()).toEqual([]);
       expect(viewModel.selectedRaceSeason()).toBeNull();
       expect(viewModel.races()).toEqual([]);
+    });
+  });
+
+  describe('the evolution of the points', () => {
+    const raceIn = (season: number, round: number, points: number) =>
+      careerResult({ season, round, raceName: `${season} round ${round}`, points });
+
+    /** The career as the data layer gives it: oldest first. */
+    const HAMILTON_CAREER: readonly CareerResult[] = [
+      raceIn(2007, 1, 10),
+      raceIn(2007, 2, 8),
+      raceIn(2020, 1, 25),
+      raceIn(2020, 2, 18),
+      raceIn(2020, 3, 15),
+    ];
+    const SPRINTS: readonly SprintPoints[] = [{ season: 2020, round: 2, points: 3 }];
+
+    beforeEach(() => {
+      getCareer.mockImplementation(() => of(HAMILTON_CAREER));
+      getSprints.mockImplementation(() => of(SPRINTS));
+    });
+
+    it('asks for the sprints of the driver that was found', async () => {
+      await create('hamilton');
+
+      expect(getSprints).toHaveBeenCalledExactlyOnceWith('hamilton');
+    });
+
+    it('does not ask for them when the driver does not exist or cannot be loaded', async () => {
+      getInfo.mockReturnValue(of(null));
+      await create('nobody');
+      expect(getSprints).not.toHaveBeenCalled();
+
+      TestBed.resetTestingModule();
+      getInfo.mockReturnValue(throwError(() => new ApiError('network')));
+      await create();
+      expect(getSprints).not.toHaveBeenCalled();
+    });
+
+    it('adds up the points of the selected season, race and sprint together', async () => {
+      const viewModel = await create();
+
+      expect(viewModel.evolution().map((p) => p.total)).toEqual([25, 46, 61]);
+      expect(viewModel.evolutionState()).toBe('ready');
+    });
+
+    it('follows the season that is chosen', async () => {
+      const viewModel = await create();
+
+      viewModel.selectRaceSeason(2007);
+
+      expect(viewModel.evolution().map((p) => p.total)).toEqual([10, 18]);
+    });
+
+    it('is asked for again when the page moves to another driver', async () => {
+      await create('hamilton');
+
+      params.next(idParam('alonso'));
+      await settle();
+
+      expect(getSprints).toHaveBeenLastCalledWith('alonso');
+    });
+
+    it('is loading while the sprints are being fetched', async () => {
+      getSprints.mockReturnValue(new Subject());
+
+      const viewModel = await createWhilePending();
+
+      expect(viewModel.evolutionState()).toBe('loading');
+      expect(viewModel.evolution()).toEqual([]);
+    });
+
+    it('is loading while the career is being fetched', async () => {
+      getCareer.mockReturnValue(new Subject());
+
+      const viewModel = await createWhilePending();
+
+      expect(viewModel.evolutionState()).toBe('loading');
+      expect(viewModel.evolution()).toEqual([]);
+    });
+
+    it('is an error, without points, when the sprints cannot be loaded, and recovers on retry', async () => {
+      getSprints.mockReturnValueOnce(throwError(() => new ApiError('rate-limited', 429)));
+      const viewModel = await create();
+
+      expect(viewModel.state()).toBe('ready');
+      expect(viewModel.evolutionState()).toBe('error');
+      expect(viewModel.sprintsErrorKind()).toBe('rate-limited');
+      expect(viewModel.evolution()).toEqual([]);
+
+      viewModel.retrySprints();
+      await settle();
+
+      expect(viewModel.evolutionState()).toBe('ready');
+      expect(viewModel.sprintsErrorKind()).toBeNull();
+      expect(viewModel.evolution().map((p) => p.total)).toEqual([25, 46, 61]);
+    });
+
+    it('is an error when the career cannot be loaded', async () => {
+      getCareer.mockReturnValue(throwError(() => new ApiError('network')));
+
+      const viewModel = await create();
+
+      expect(viewModel.evolutionState()).toBe('error');
+      expect(viewModel.evolution()).toEqual([]);
+    });
+
+    it('is ready and empty for a driver without races', async () => {
+      getCareer.mockReturnValue(of([]));
+      getSprints.mockReturnValue(of([]));
+
+      const viewModel = await create();
+
+      expect(viewModel.evolutionState()).toBe('ready');
+      expect(viewModel.evolution()).toEqual([]);
     });
   });
 });

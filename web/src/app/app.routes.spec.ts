@@ -239,6 +239,7 @@ describe('app routes', () => {
           StandingsTable: { StandingsLists: [SEASON_2020] },
         },
         'drivers/hamilton/results': { ...meta, RaceTable: { Races: [CAREER_RACE] } },
+        'drivers/hamilton/sprint': { ...meta, total: '0', RaceTable: { Races: [] } },
       };
       TestBed.overrideProvider(JolpicaApi, {
         useValue: { get: (path: string) => of(answers[path]) },
@@ -255,6 +256,7 @@ describe('app routes', () => {
           ?.textContent?.trim(),
       ).toBe('1');
       expect(root.querySelector('main [data-testid="season"]')?.textContent?.trim()).toBe('2020');
+      expect(root.querySelector('main app-points-chart svg')).not.toBeNull();
     });
   });
 });

@@ -1,4 +1,9 @@
-import { CareerRaceDto, DriverInfoDto, SeasonStandingListDto } from '../driver-profile.dto';
+import {
+  CareerRaceDto,
+  DriverInfoDto,
+  SeasonStandingListDto,
+  SprintRaceDto,
+} from '../driver-profile.dto';
 
 /*
  * Sample entries that follow the documented structure of the Jolpica data of one driver.
@@ -113,4 +118,17 @@ export const RACE_SHARED_CAR: CareerRaceDto = {
       Constructor: { constructorId: 'alfa', name: 'Alfa Romeo' },
     },
   ],
+};
+
+/** A weekend with a sprint: the driver scored in it. */
+export const SPRINT_2021: SprintRaceDto = {
+  season: '2021',
+  round: '10',
+  SprintResults: [{ points: '2' }],
+};
+
+export const SPRINT_2023: SprintRaceDto = {
+  season: '2023',
+  round: '4',
+  SprintResults: [{ points: '8' }],
 };

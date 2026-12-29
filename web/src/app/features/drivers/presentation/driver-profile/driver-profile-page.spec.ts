@@ -60,17 +60,22 @@ describe('DriverProfilePage', () => {
   const getInfo = vi.fn();
   const getSeasons = vi.fn();
   const getCareer = vi.fn();
+  const getSprints = vi.fn();
 
   beforeEach(() => {
     localStorage.clear();
     getInfo.mockReset().mockImplementation(() => of(info()));
     getSeasons.mockReset().mockImplementation(() => of(SEASONS));
     getCareer.mockReset().mockImplementation(() => of(CAREER));
+    getSprints.mockReset().mockImplementation(() => of([]));
     TestBed.configureTestingModule({
       providers: [
         provideAppTranslations(),
         provideRouter([{ path: 'drivers/:id', component: DriverProfilePage }]),
-        { provide: DriverProfileRepository, useValue: { getInfo, getSeasons, getCareer } },
+        {
+          provide: DriverProfileRepository,
+          useValue: { getInfo, getSeasons, getCareer, getSprints },
+        },
         { provide: Clock, useValue: new FixedClock(new Date('2025-06-01T12:00:00Z')) },
       ],
     });
@@ -439,6 +444,132 @@ describe('DriverProfilePage', () => {
 
       expect(text()).toContain('Historial de carreras');
       expect(seasonSelect(el).getAttribute('aria-label')).toBe('Temporada');
+    });
+  });
+
+  describe('the evolution of the points', () => {
+    const raceIn = (season: number, round: number, raceName: string) =>
+      careerResult({ season, round, raceName, points: 4 });
+
+    /** The career as the data layer gives it: oldest first. */
+    const HISTORY: readonly CareerResult[] = [
+      raceIn(2007, 1, 'Australian Grand Prix'),
+      raceIn(2007, 2, 'Malaysian Grand Prix'),
+      raceIn(2020, 1, 'Austrian Grand Prix'),
+      raceIn(2020, 2, 'Styrian Grand Prix'),
+      raceIn(2020, 3, 'Hungarian Grand Prix'),
+    ];
+
+    beforeEach(() => {
+      getCareer.mockImplementation(() => of(HISTORY));
+      getSprints.mockImplementation(() => of([{ season: 2020, round: 2, points: 3 }]));
+    });
+
+    const titles = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('app-points-chart [data-testid="dot"] title')).map((t) =>
+        t.textContent?.trim(),
+      );
+
+    it('shows the points of the selected season, with the sprint added to its race', async () => {
+      const { el } = await open();
+
+      expect(titles(el)).toEqual([
+        'Austrian Grand Prix, round 1: 4 points',
+        'Styrian Grand Prix, round 2: 11 points',
+        'Hungarian Grand Prix, round 3: 15 points',
+      ]);
+    });
+
+    it('has a title above it', async () => {
+      const { el } = await open();
+
+      expect(el.querySelector('[data-testid="evolution-title"]')?.textContent?.trim()).toBe(
+        'Points by round',
+      );
+    });
+
+    it('follows the season that is chosen', async () => {
+      const { harness, el } = await open();
+      const select = el.querySelector('app-season-select select') as HTMLSelectElement;
+
+      select.value = '2007';
+      select.dispatchEvent(new Event('change'));
+      await harness.fixture.whenStable();
+
+      expect(titles(el)).toEqual([
+        'Australian Grand Prix, round 1: 4 points',
+        'Malaysian Grand Prix, round 2: 8 points',
+      ]);
+    });
+
+    it('shows a loading message while the sprints are being fetched, with the races already there', async () => {
+      getSprints.mockReturnValue(new Subject());
+
+      const { el, text } = await openWhilePending();
+
+      expect(text()).toContain('Loading the points…');
+      expect(el.querySelector('app-points-chart')).toBeNull();
+      expect(el.querySelectorAll('[data-testid="race"]')).toHaveLength(3);
+    });
+
+    it('explains a failure of the sprints without hiding the races, and can be retried', async () => {
+      getSprints.mockReturnValueOnce(throwError(() => new ApiError('rate-limited', 429)));
+      const { harness, el, button } = await open();
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+        'Too many requests were sent to the data service.',
+      );
+      expect(el.querySelector('app-points-chart')).toBeNull();
+      expect(el.querySelectorAll('[data-testid="race"]')).toHaveLength(3);
+
+      button('Try again')!.click();
+      await harness.fixture.whenStable();
+
+      expect(el.querySelector('[role="alert"]')).toBeNull();
+      expect(titles(el)).toHaveLength(3);
+    });
+
+    it('is not shown for a driver without races', async () => {
+      getCareer.mockReturnValue(of([]));
+
+      const { el } = await open();
+
+      expect(el.querySelector('app-points-chart')).toBeNull();
+      expect(el.querySelector('[data-testid="evolution-title"]')).toBeNull();
+    });
+
+    it('is not shown, nor does it add a second failure, when the career cannot be loaded', async () => {
+      getCareer.mockReturnValue(throwError(() => new ApiError('network')));
+
+      const { el } = await open();
+
+      expect(el.querySelector('app-points-chart')).toBeNull();
+      expect(el.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    });
+
+    it('writes the numbers of the chart with the separator of the active language', async () => {
+      getCareer.mockReturnValue(
+        of([
+          careerResult({ season: 2020, round: 1, raceName: 'Austrian Grand Prix', points: 12.5 }),
+        ]),
+      );
+      getSprints.mockReturnValue(of([]));
+      const { harness, el } = await open();
+
+      await TestBed.inject(LanguageService).select('es');
+      await harness.fixture.whenStable();
+
+      expect(titles(el)).toEqual(['Austrian Grand Prix, ronda 1: 12,5 puntos']);
+    });
+
+    it('is written in the active language', async () => {
+      const { harness, el } = await open();
+
+      await TestBed.inject(LanguageService).select('es');
+      await harness.fixture.whenStable();
+
+      expect(el.querySelector('[data-testid="evolution-title"]')?.textContent?.trim()).toBe(
+        'Puntos por ronda',
+      );
     });
   });
 

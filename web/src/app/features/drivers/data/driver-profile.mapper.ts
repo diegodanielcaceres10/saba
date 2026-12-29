@@ -1,10 +1,11 @@
 import { ApiError } from '@core/api/jolpica/api-error';
-import { CareerResult, DriverInfo, SeasonStanding } from '../domain/driver-profile';
+import { CareerResult, DriverInfo, SeasonStanding, SprintPoints } from '../domain/driver-profile';
 import {
   CareerRaceDto,
   CareerResultDto,
   DriverInfoDto,
   SeasonStandingListDto,
+  SprintRaceDto,
 } from './driver-profile.dto';
 import { toDriverStanding } from './drivers.mapper';
 
@@ -80,4 +81,19 @@ export function toCareerResults(race: CareerRaceDto): CareerResult[] {
   }
 
   return (race.Results ?? []).map((result) => toCareerResult(race, result));
+}
+
+/** Converts a sprint weekend of a driver into the points he scored in it. */
+export function toSprintPoints(race: SprintRaceDto): SprintPoints[] {
+  if (!SEASON.test(race.season ?? '') || !ROUND.test(race.round ?? '')) {
+    throw new ApiError('invalid-response');
+  }
+
+  return (race.SprintResults ?? []).map((result) => {
+    const points = Number(result.points);
+    if (!Number.isFinite(points)) {
+      throw new ApiError('invalid-response');
+    }
+    return { season: Number(race.season), round: Number(race.round), points };
+  });
 }
