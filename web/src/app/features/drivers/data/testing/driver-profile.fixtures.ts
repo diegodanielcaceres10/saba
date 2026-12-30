@@ -132,3 +132,6 @@ export const SPRINT_2023: SprintRaceDto = {
   round: '4',
   SprintResults: [{ points: '8' }],
 };
+
+/** What `drivers/{id}/seasons` returns: one entry per season in which the driver raced. */
+export const SEASON_ENTRIES = [{ season: '2007' }, { season: '2020' }];

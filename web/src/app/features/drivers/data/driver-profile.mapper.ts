@@ -4,6 +4,7 @@ import {
   CareerRaceDto,
   CareerResultDto,
   DriverInfoDto,
+  SeasonEntryDto,
   SeasonStandingListDto,
   SprintRaceDto,
 } from './driver-profile.dto';
@@ -96,4 +97,12 @@ export function toSprintPoints(race: SprintRaceDto): SprintPoints[] {
     }
     return { season: Number(race.season), round: Number(race.round), points };
   });
+}
+
+/** Reads the year of a season of the list of seasons in which a driver raced. */
+export function toSeasonYear(dto: SeasonEntryDto): number {
+  if (!SEASON.test(dto.season ?? '')) {
+    throw new ApiError('invalid-response');
+  }
+  return Number(dto.season);
 }

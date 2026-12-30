@@ -9,6 +9,7 @@ import {
   toCareerResults,
   toDriverInfo,
   toSeasonStanding,
+  toSeasonYear,
   toSprintPoints,
 } from './driver-profile.mapper';
 import {
@@ -231,5 +232,18 @@ describe('toSprintPoints', () => {
     it('rejects points that are not a number', () => {
       expect(invalid({ SprintResults: [{ points: 'many' }] })).toThrow(ApiError);
     });
+  });
+});
+
+describe('toSeasonYear', () => {
+  it('reads the year of a season', () => {
+    expect(toSeasonYear({ season: '2020' })).toBe(2020);
+    expect(toSeasonYear({ season: '1950' })).toBe(1950);
+  });
+
+  it('rejects what is not a year', () => {
+    for (const season of ['', 'last', '20', '20201', '2020 ', '20.2']) {
+      expect(() => toSeasonYear({ season }), season).toThrow(ApiError);
+    }
   });
 });

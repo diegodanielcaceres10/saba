@@ -234,7 +234,8 @@ describe('app routes', () => {
       const meta = { series: 'f1', url: 'u', limit: '100', offset: '0', total: '1' };
       const answers: Record<string, unknown> = {
         'drivers/hamilton': { ...meta, DriverTable: { Drivers: [HAMILTON] } },
-        'drivers/hamilton/driverstandings': {
+        'drivers/hamilton/seasons': { ...meta, SeasonTable: { Seasons: [{ season: '2020' }] } },
+        '2020/drivers/hamilton/driverstandings': {
           ...meta,
           StandingsTable: { StandingsLists: [SEASON_2020] },
         },

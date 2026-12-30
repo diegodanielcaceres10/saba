@@ -56,3 +56,12 @@ export interface SprintRaceDto {
 export interface SprintsResponseDto {
   readonly RaceTable?: { readonly Races?: readonly SprintRaceDto[] };
 }
+
+export interface SeasonEntryDto {
+  readonly season: string;
+}
+
+/** What `drivers/{id}/seasons` returns: the seasons in which the driver raced. */
+export interface SeasonsResponseDto {
+  readonly SeasonTable?: { readonly Seasons?: readonly SeasonEntryDto[] };
+}

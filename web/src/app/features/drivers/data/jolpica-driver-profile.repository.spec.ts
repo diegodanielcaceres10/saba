@@ -3,7 +3,7 @@ import { firstValueFrom, of, throwError } from 'rxjs';
 import { ApiError } from '@core/api/jolpica/api-error';
 import { JolpicaApi } from '@core/api/jolpica/jolpica-api';
 import { DriverProfileRepository } from '../domain/driver-profile.repository';
-import { CareerRaceDto, SprintRaceDto } from './driver-profile.dto';
+import { CareerRaceDto, SeasonStandingListDto, SprintRaceDto } from './driver-profile.dto';
 import { JolpicaDriverProfileRepository } from './jolpica-driver-profile.repository';
 import {
   HAMILTON,
@@ -12,6 +12,7 @@ import {
   RACE_WIN,
   SEASON_2007,
   SEASON_2020,
+  SEASON_ENTRIES,
   SPRINT_2021,
   SPRINT_2023,
 } from './testing/driver-profile.fixtures';
@@ -70,37 +71,156 @@ describe('JolpicaDriverProfileRepository', () => {
   });
 
   describe('seasons', () => {
-    it('asks for the standings of the driver in every season', async () => {
-      get.mockReturnValue(of(page({ StandingsTable: { StandingsLists: [] } }, 0)));
+    // Jolpica does not answer a driver's standings without a year, so each season is asked for
+    // on its own, and the requests are spaced out to stay within the limit of the service.
+    const SPACING_MS = 300;
+    const seasonsPage = (seasons: readonly { season: string }[]) =>
+      page({ SeasonTable: { Seasons: seasons } }, seasons.length);
+    const standingsPage = (lists: readonly SeasonStandingListDto[]) =>
+      page({ StandingsTable: { StandingsLists: lists } }, lists.length);
 
-      await firstValueFrom(repository().getSeasons('hamilton'));
+    beforeEach(() => {
+      vi.useFakeTimers();
+      get.mockImplementation((path: string) => {
+        if (path.endsWith('/seasons')) {
+          return of(seasonsPage(SEASON_ENTRIES));
+        }
+        return of(standingsPage(path.startsWith('2020/') ? [SEASON_2020] : [SEASON_2007]));
+      });
+    });
 
-      expect(get).toHaveBeenCalledExactlyOnceWith('drivers/hamilton/driverstandings', {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Runs the request to the end, letting the timers that space the requests go by. */
+    async function load(driverId = 'hamilton') {
+      const result = firstValueFrom(repository().getSeasons(driverId)).catch((error) => error);
+      await vi.runAllTimersAsync();
+      return result;
+    }
+
+    it('asks first for the seasons in which the driver raced, written safely', async () => {
+      get.mockReturnValue(of(seasonsPage([])));
+
+      await load('a/b c');
+
+      expect(get).toHaveBeenCalledExactlyOnceWith('drivers/a%2Fb%20c/seasons', {
         limit: 100,
         offset: 0,
       });
     });
 
-    it('returns the seasons oldest first', async () => {
-      get.mockReturnValue(
-        of(page({ StandingsTable: { StandingsLists: [SEASON_2020, SEASON_2007] } }, 2)),
-      );
+    it('asks then for the standings of the driver in each of them, with the year in the path', async () => {
+      await load();
 
-      const seasons = await firstValueFrom(repository().getSeasons('hamilton'));
-
-      expect(seasons.map((s) => s.season)).toEqual([2007, 2020]);
+      expect(get.mock.calls.map(([path]) => path)).toEqual([
+        'drivers/hamilton/seasons',
+        '2007/drivers/hamilton/driverstandings',
+        '2020/drivers/hamilton/driverstandings',
+      ]);
     });
 
-    it('names the malformed season in the error', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => undefined);
-      get.mockReturnValue(
-        of(page({ StandingsTable: { StandingsLists: [SEASON_2020, { season: '2007' }] } }, 2)),
+    it('writes the driver safely in each request', async () => {
+      await load('a/b c');
+
+      expect(get.mock.calls[1][0]).toBe('2007/drivers/a%2Fb%20c/driverstandings');
+    });
+
+    it('returns the seasons oldest first, whatever the order they were listed in', async () => {
+      get.mockImplementation((path: string) =>
+        path.endsWith('/seasons')
+          ? of(seasonsPage([{ season: '2020' }, { season: '2007' }]))
+          : of(standingsPage(path.startsWith('2020/') ? [SEASON_2020] : [SEASON_2007])),
       );
 
-      const failure = await firstValueFrom(repository().getSeasons('hamilton')).catch((e) => e);
+      const seasons = await load();
 
-      expect(failure).toMatchObject({ kind: 'invalid-response' });
-      expect(failure.message).toContain('season standing #2');
+      expect(seasons.map((s: { season: number }) => s.season)).toEqual([2007, 2020]);
+    });
+
+    it('leaves out a season in which the driver has no standing', async () => {
+      get.mockImplementation((path: string) =>
+        path.endsWith('/seasons')
+          ? of(seasonsPage(SEASON_ENTRIES))
+          : of(standingsPage(path.startsWith('2020/') ? [SEASON_2020] : [])),
+      );
+
+      const seasons = await load();
+
+      expect(seasons.map((s: { season: number }) => s.season)).toEqual([2020]);
+    });
+
+    it('is empty, without asking for any standing, for a driver without seasons', async () => {
+      get.mockReturnValue(of(seasonsPage([])));
+
+      expect(await load()).toEqual([]);
+      expect(get).toHaveBeenCalledTimes(1);
+    });
+
+    it('spaces the requests of the seasons so as not to pass the limit of the service', async () => {
+      const result = firstValueFrom(repository().getSeasons('hamilton'));
+      const calls = () => get.mock.calls.length;
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(calls()).toBe(2); // the seasons, and the first standing
+      await vi.advanceTimersByTimeAsync(SPACING_MS - 1);
+      expect(calls()).toBe(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(calls()).toBe(3);
+      await result;
+    });
+
+    describe('failures', () => {
+      it('fails with an invalid-response error when the list of seasons is missing', async () => {
+        get.mockReturnValue(of(page({})));
+
+        expect(await load()).toMatchObject({ kind: 'invalid-response' });
+      });
+
+      it('fails with an invalid-response error that names the malformed season', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        get.mockReturnValue(of(seasonsPage([{ season: '2007' }, { season: 'last' }])));
+
+        const failure = await load();
+
+        expect(failure).toMatchObject({ kind: 'invalid-response' });
+        expect(failure.message).toContain('season #2');
+      });
+
+      it('fails with an invalid-response error that names a malformed standing', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        get.mockImplementation((path: string) =>
+          path.endsWith('/seasons')
+            ? of(seasonsPage(SEASON_ENTRIES))
+            : of(standingsPage([{ season: '2007' }])),
+        );
+
+        const failure = await load();
+
+        expect(failure).toMatchObject({ kind: 'invalid-response' });
+        expect(failure.message).toContain('season standing #1');
+      });
+
+      it('fails with an invalid-response error when the standings table is missing', async () => {
+        get.mockImplementation((path: string) =>
+          path.endsWith('/seasons') ? of(seasonsPage(SEASON_ENTRIES)) : of(page({})),
+        );
+
+        expect(await load()).toMatchObject({ kind: 'invalid-response' });
+      });
+
+      it('fails when the request of a season fails, whichever it is', async () => {
+        get.mockImplementation((path: string) =>
+          path.endsWith('/seasons')
+            ? of(seasonsPage(SEASON_ENTRIES))
+            : path.startsWith('2020/')
+              ? throwError(() => new ApiError('rate-limited', 429))
+              : of(standingsPage([SEASON_2007])),
+        );
+
+        expect(await load()).toMatchObject({ kind: 'rate-limited' });
+      });
     });
   });
 
